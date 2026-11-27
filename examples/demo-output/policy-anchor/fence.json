@@ -1,9 +1,0 @@
-{
-  "schema": "che.memory.policy-fence/v1",
-  "scopes": {
-    "example-scope": {
-      "policyVersion": 1,
-      "deletionEpoch": 0
-    }
-  }
-}

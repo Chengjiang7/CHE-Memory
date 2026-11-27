@@ -1,7 +1,7 @@
 {
-  "name": "che-memory",
+  "name": "che-memory-bench22",
   "version": "2.7.1",
-  "description": "Zero-dependency local Agentic Memory plugin for Node.js 22+ with pure-file ledger storage (M01-M07).",
+  "description": "CHE-Memory entry and official adapter for Chinese Companion Memory Benchmark 2.2.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -19,19 +19,18 @@
   "files": [
     "LICENSE",
     "README.md",
-    "che-memory.cmd",
+    ".env.example",
+    "requirements.txt",
+    "bench22_adapter",
+    "packages",
     "docs",
-    "examples",
-    "schemas",
-    "packages/memory-standalone",
-    "packages/memory-filestore/src",
-    "packages/memory-filestore/test",
-    "packages/memory-host"
+    "schemas"
   ],
   "scripts": {
     "cli": "node packages/memory-standalone/bin/che-memory.mjs",
     "test:core": "node --test packages/memory-filestore/test/*.test.mjs",
     "test:standalone": "node --test packages/memory-standalone/test/*.test.mjs",
-    "test": "npm run test:core && npm run test:standalone"
+    "test": "npm run test:core && npm run test:standalone",
+    "test:bench22": "python bench22_adapter/test_adapter.py"
   }
 }

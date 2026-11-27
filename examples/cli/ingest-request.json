@@ -1,7 +1,0 @@
-{
-  "capture": { "mode": "inline_text", "text": "我们决定 CHE 接口采用 MemoryPort 四操作。", "contentHash": "<sha256 of text — the CLI --text form computes it for you>" },
-  "source": { "sourceId": "che-source:[\"local-cli\",\"<namespace from profile>\",\"default\",\"meeting-1\"]", "sourceVersion": "v1", "mediaType": "text/markdown" },
-  "subjectId": "self",
-  "sourceSystem": "local-cli",
-  "sourceKey": "meeting-1"
-}
