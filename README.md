@@ -7,7 +7,7 @@
 所有模型调用严格通过官方计量网关 `OPENAI_BASE_URL` 发出，无任何外部网络请求，无人物特化提示词或硬编码词表：
 - `qwen3.7-text-embedding`（2560 维，按 10 轮对齐批处理）
 - `qwen3.7-text-rerank`（BM25 + 向量 RRF Top-32 重排至 Top-16）
-- `qwen3.7-plus`（`temperature=0`，原话筛选与自然闲聊克制门控）
+- `deepseek-v4.1-flash`（`temperature=0`，关闭 thinking，原话筛选与自然闲聊克制门控）
 
 ## 评测方接入方式
 

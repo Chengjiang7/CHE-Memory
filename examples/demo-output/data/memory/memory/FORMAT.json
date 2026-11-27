@@ -1,0 +1,7 @@
+{
+  "formatId": "che.memory.file-store",
+  "formatVersion": 1,
+  "instanceId": "memory",
+  "ledgerGeneration": 1,
+  "ownerEpoch": 1
+}

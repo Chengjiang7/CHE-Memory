@@ -10,7 +10,13 @@ import { endpointFor } from '../src/model.mjs';
 import { parseMemoryJson, scoreSurprisal, createModelDreaming } from '../src/model-dreaming.mjs';
 import { StateGraph, FileCheckpointer, END } from '../src/runtime/graph.mjs';
 import { reconstructMemory } from '../src/cognition/reconstructor.mjs';
-import { MemoryAgent as BenchMemoryAgent } from '../../../bench/agents.mjs';
+let BenchMemoryAgent = null;
+let BenchAnswerAgent = null;
+try {
+  const _ba = await import('../../../bench/agents.mjs');
+  BenchMemoryAgent = _ba.MemoryAgent;
+  BenchAnswerAgent = _ba.AnswerAgent;
+} catch {}
 import { canonicalSourceId } from '../../memory-filestore/src/trust.mjs';
 
 async function createTempProfile(mutate = () => {}) {
@@ -375,6 +381,7 @@ test('ST-09: M04 createModelDreaming consolidates across batches, supersedes sta
 });
 
 test('ST-10: thin bench/agents.mjs adapter preserves strict HISTORY_LEAK protection via plugin M05', async t => {
+  if (!BenchMemoryAgent) return t.skip('bench/agents.mjs not bundled in standalone plugin package');
   const { dir, profileFile } = await createTempProfile();
   const profile = await loadProfile(profileFile);
   const opened = await openSession(profile);
@@ -632,6 +639,7 @@ test('ST-17: Full-system end-to-end synergistic simulation across all M01-M07 mo
 });
 
 test('ST-18: Benchmark AnswerAgent executes Letta mindTools() tool_calls loop when enableMindTools=true', async t => {
+  if (!BenchAnswerAgent) return t.skip('bench/agents.mjs not bundled in standalone plugin package');
   const { AnswerAgent } = await import('../../../bench/agents.mjs');
   const { dir, profileFile } = await createTempProfile();
   const plugin = await openMemoryPlugin(profileFile);

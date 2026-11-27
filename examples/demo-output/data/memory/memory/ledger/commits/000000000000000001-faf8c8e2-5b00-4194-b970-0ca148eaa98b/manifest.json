@@ -1,0 +1,81 @@
+{
+  "fileFormat": "che.memory.file-store/v1",
+  "txId": "faf8c8e2-5b00-4194-b970-0ca148eaa98b",
+  "sequence": 1,
+  "committedAt": "2026-11-09T14:23:06.391Z",
+  "kind": "ingest",
+  "actor": {
+    "instanceId": "mind",
+    "portId": "turn"
+  },
+  "readSet": [
+    {
+      "scopeId": "example-scope",
+      "policyVersion": 1
+    }
+  ],
+  "records": [
+    {
+      "path": "records/251ae27dbbd5bfa9827b5b9c1905d6f190af7a9856f655e339f29529a0d214c7-v1.json",
+      "bodyPath": "bodies/251ae27dbbd5bfa9827b5b9c1905d6f190af7a9856f655e339f29529a0d214c7-v1.md"
+    }
+  ],
+  "relations": [],
+  "outbox": [],
+  "policyChanges": [
+    {
+      "scopeId": "example-scope",
+      "policyVersion": 1,
+      "deletionEpoch": 0,
+      "revoked": false
+    }
+  ],
+  "deletedRefs": [],
+  "sourceBinding": {
+    "source": {
+      "sourceId": "che-source:[\"world-webhook\",\"example\",\"route-example\",\"example-message-1\"]",
+      "sourceVersion": "v1",
+      "mediaType": "text/plain"
+    },
+    "result": {
+      "status": "stored",
+      "durability": "owned_snapshot",
+      "ref": {
+        "id": "rec-4e0031632f6c8ffda9a3ea4f46155992",
+        "version": 1
+      },
+      "sequence": 1,
+      "contentHash": "294796c8b0be3f3e8d6f442fca07d536c5b848669ccf77c0f7b2d7a6288eed52"
+    },
+    "identity": {
+      "sourceSystem": "world-webhook",
+      "sourceNamespaceId": "example",
+      "sourcePartitionId": "route-example",
+      "sourceKey": "example-message-1",
+      "sourceVersion": "v1"
+    },
+    "captureMode": "inline_text"
+  },
+  "objects": [
+    {
+      "path": "records/251ae27dbbd5bfa9827b5b9c1905d6f190af7a9856f655e339f29529a0d214c7-v1.json",
+      "sha256": "482cfbfe69ceae1e051fb52b009b82e6b594be3b5e4917ba3e36b54d401b5baf",
+      "length": 931
+    },
+    {
+      "path": "bodies/251ae27dbbd5bfa9827b5b9c1905d6f190af7a9856f655e339f29529a0d214c7-v1.md",
+      "sha256": "294796c8b0be3f3e8d6f442fca07d536c5b848669ccf77c0f7b2d7a6288eed52",
+      "length": 80
+    },
+    {
+      "path": "effects/outbox.json",
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+      "length": 3
+    },
+    {
+      "path": "effects/tombstones.json",
+      "sha256": "4d858a3612f1493fd24b6ea21b749c1485a6500863330bba988972deb9b29d44",
+      "length": 171
+    }
+  ]
+}

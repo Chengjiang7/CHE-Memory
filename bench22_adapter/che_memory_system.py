@@ -9,7 +9,7 @@ Protocol compliance:
 - All model calls go exclusively through gw: Gateway (OPENAI_BASE_URL):
     - qwen3.7-text-embedding (canonical 10-turn batches, 2560d)
     - qwen3.7-text-rerank (pool=32 -> top=16)
-    - qwen3.7-plus (lightweight verbatim curation & restraint gate, temp=0)
+    - deepseek-v4.1-flash (lightweight verbatim curation & restraint gate, temp=0, thinking disabled)
 - Zero persona-specific prompts or lexicons; 100% general-purpose.
 """
 from __future__ import annotations
@@ -101,7 +101,7 @@ except ImportError:
         return f"用户：{t['user']}\n助手：{t['assistant']}"
 
 
-CURATE_MODEL = "qwen3.7-plus"
+CURATE_MODEL = "deepseek-v4.1-flash"
 POOL = 32
 RERANK_TOP = 16
 RECENT_ANCHOR_MAX = 2
@@ -318,12 +318,14 @@ class CheMemory22(System):
             {"role": "user", "content": user_payload},
         ]
         for attempt in (1, 2):
+            extra_kw = {"thinking": {"type": "disabled"}} if self.curate_model.startswith("deepseek") else {}
             resp = self.gw.chat(
                 self.curate_model,
                 messages,
                 phase="retrieve",
                 tag=f"{tag}#c{attempt}" if attempt > 1 else f"{tag}#c",
                 temperature=0,
+                **extra_kw,
             )
             content = resp["choices"][0]["message"].get("content", "")
             parsed = _parse_json_obj(content)

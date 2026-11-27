@@ -1,0 +1,16 @@
+{
+  "draftId": "first-decision",
+  "purpose": "create",
+  "expectedVersions": [],
+  "recordChanges": [
+    { "ref": { "id": "che", "version": 1 }, "world": "actual",
+      "payload": { "kind": "referent", "class": "project", "stableEntityId": "ent:che", "displayNames": ["CHE"], "attributes": {} } },
+    { "ref": { "id": "decision-1", "version": 1 }, "world": "actual",
+      "payload": { "kind": "statement", "utteranceAct": "assert", "speakerId": "self", "modality": "decision", "valid": {}, "interpretationStatus": "resolved",
+        "expression": { "kind": "proposition", "predicate": "decided", "arguments": { "topic": { "kind": "literal", "value": "CHE 接口" }, "choice": { "kind": "literal", "value": "MemoryPort 四操作" } } } } }
+  ],
+  "relationChanges": [
+    { "ref": { "id": "rel-decided-1", "version": 1 }, "predicate": "decided", "family": "procedural",
+      "roles": { "decision": { "id": "decision-1", "version": 1 }, "project": { "id": "che", "version": 1 } } }
+  ]
+}

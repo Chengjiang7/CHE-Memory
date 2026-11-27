@@ -1,0 +1,28 @@
+{
+  "ref": {
+    "id": "example-process",
+    "version": 1
+  },
+  "subjectId": "example-subject",
+  "world": "reported",
+  "scope": {
+    "subjectId": "example-subject",
+    "memoryScopeId": "example-scope",
+    "readGrantIds": [
+      "host:example"
+    ],
+    "policyVersion": 1,
+    "computeDestinations": [
+      "model"
+    ],
+    "publishAudiences": []
+  },
+  "sourceRefs": [],
+  "payload": {
+    "kind": "process",
+    "processClass": "activity",
+    "label": "文件提交演示"
+  },
+  "valid": {},
+  "commitSequence": 2
+}

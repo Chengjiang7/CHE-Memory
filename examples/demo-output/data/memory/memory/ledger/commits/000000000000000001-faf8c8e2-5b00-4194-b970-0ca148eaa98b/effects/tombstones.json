@@ -1,0 +1,11 @@
+{
+  "policyChanges": [
+    {
+      "scopeId": "example-scope",
+      "policyVersion": 1,
+      "deletionEpoch": 0,
+      "revoked": false
+    }
+  ],
+  "deletedRefs": []
+}
