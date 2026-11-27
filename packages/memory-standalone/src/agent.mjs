@@ -1,0 +1,338 @@
+import { readFile } from 'node:fs/promises';
+import { refKey } from '../../memory-filestore/src/storage/ledger.mjs';
+import { issue, safeName } from '../../memory-filestore/src/storage/fsio.mjs';
+import { sourceKey } from '../../memory-filestore/src/storage/state.mjs';
+import { codepointSelector, segmentDiscourse } from '../../memory-filestore/src/semantics/discourse.mjs';
+import { termFrequencies } from '../../memory-filestore/src/index/tokenizer.mjs';
+import { authorityFor, loadProfile } from './profile.mjs';
+import { endpointFor, modelPost } from './model.mjs';
+
+const contract = JSON.parse(await readFile(new URL('../prompts/extract-v1.json', import.meta.url), 'utf8'));
+const KINDS = new Set(['observation', 'preference', 'inference']);
+const OPS = new Set(['insert', 'update', 'delete']);
+const ACTIONS = new Set(['retain', 'replace', 'promote', 'dismiss']);
+const configured = (profile, scopeId) =>
+  profile.principal.admin === true && profile.memoryAgent?.enabled === true &&
+  profile.grants.some(grant => grant.scopeId === scopeId && grant.memoryAgent === true);
+const topicKey = topic => topic.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const explicitPreference = /^(?:(?:一般|平时|长期|一直|通常|最)*我(?:一般|平时|长期|通常|一直|最|现在|如今|目前)*(?:喜欢|更喜欢|更偏好|偏好|倾向|习惯|更愿意|不喜欢|讨厌)|i\s+(?:(?:really|generally|usually|always)\s+)?(?:prefer|like|love|dislike|hate|tend\s+to)\b)/iu;
+const predicates = { observation: 'memory_observation', preference: 'memory_preference', inference: 'memory_impression' };
+
+function chunksFor(binding, body) {
+  const chars = Array.from(body.toString('utf8'));
+  const chunks = [];
+  const cap = 2400;
+  for (let start = 0; start < chars.length;) {
+    let end = Math.min(start + cap, chars.length);
+    if (end < chars.length) {
+      const partial = chars.slice(start, end);
+      const partialStr = partial.join('');
+      const paraIdx = partialStr.lastIndexOf('\n\n');
+      const boundary = paraIdx > cap / 2
+        ? Array.from(partialStr.slice(0, paraIdx + 2)).length - 1
+        : partial.findLastIndex(c => /[。！？.!?\n]/u.test(c));
+      if (boundary > cap / 2) end = start + boundary + 1;
+    }
+    const text = chars.slice(start, end).join('');
+    if (text.trim()) chunks.push({ start, end, text,
+      jobId: safeName(JSON.stringify([binding.subjectId, binding.scopeId, binding.result.ref, start, end])) });
+    start = end;
+  }
+  return chunks;
+}
+
+function parseModelJSON(content) {
+  if (typeof content !== 'string' || !content.trim())
+    throw issue('MODEL_OUTPUT_INVALID', 'agent.extract', 'empty model response');
+  const trimmed = content.trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const raw = fenced ? fenced[1].trim() : trimmed;
+  try { return JSON.parse(raw); } catch {}
+  const first = raw.indexOf('{');
+  const last = raw.lastIndexOf('}');
+  if (first !== -1 && last > first) {
+    try { return JSON.parse(raw.slice(first, last + 1)); } catch {}
+  }
+  throw issue('MODEL_OUTPUT_INVALID', 'agent.extract', 'model output is not valid JSON');
+}
+
+const normQuote = text => text.normalize('NFKC').trim().replace(/[。！？.!?，,；;：:]+$/u, '').replace(/\s+/gu, ' ');
+
+/**
+ * M03 Memory Encoding (LangMem Insert/Update/Delete + Honcho Observer-Observed + ZeroMem verbatim grounding).
+ */
+function evidenceCandidates(content, binding, sourceRecord, chunk) {
+  const shell = parseModelJSON(content);
+  if (!Array.isArray(shell?.candidates) || shell.candidates.length > 8)
+    throw issue('MODEL_OUTPUT_INVALID', 'agent.extract', 'expected a candidates array with up to 8 items');
+  const units = segmentDiscourse(sourceRecord, chunk.text, binding).units;
+  const chars = Array.from(chunk.text);
+  const candidates = shell.candidates.flatMap((candidate, index) => {
+    const { kind, topic, claim, quote, op = 'insert', observer, observed } = candidate ?? {};
+    const normalizedOp = OPS.has(op) ? op : 'insert';
+    if (!KINDS.has(kind) ||
+        typeof topic !== 'string' || topic.length > 120 || !topicKey(topic) ||
+        typeof claim !== 'string' || !claim.trim() || claim.length > 600 ||
+        typeof quote !== 'string' || !quote.trim() || quote.length > 600 ||
+        (kind !== 'inference' && normalizedOp !== 'delete' && normQuote(claim) !== normQuote(quote)))
+      throw issue('MODEL_OUTPUT_INVALID', 'agent.extract', `invalid candidate at index ${index}`);
+    const qTrim = quote.trim();
+    const qNorm = normQuote(quote);
+    let matching = units.filter(unit => {
+      const { start, end } = unit.sourceRef.selector.coordinates;
+      const seg = chars.slice(start, end).join('').trim();
+      return seg === qTrim || (qNorm.length > 0 && normQuote(seg) === qNorm);
+    });
+    let start, end, unit;
+    if (matching.length) {
+      unit = matching[0];
+      ({ start, end } = unit.sourceRef.selector.coordinates);
+    } else {
+      const byteIdx = chunk.text.indexOf(qTrim);
+      if (byteIdx === -1) return [];
+      start = Array.from(chunk.text.slice(0, byteIdx)).length;
+      end = start + Array.from(qTrim).length;
+      matching = units.filter(u => u.sourceRef.selector.coordinates.end > start && u.sourceRef.selector.coordinates.start < end);
+      unit = matching[0];
+    }
+    const speakerId = binding.identity?.speakerId ?? sourceRecord.payload.speakerId ?? 'unknown';
+    const direct = matching.length > 0 && matching.every(hit => hit.speakerId === speakerId && hit.utteranceAct === 'assert' && !hit.reportedHolderId);
+    // Delete operations always require explicit review; insert/update follow auto rules
+    const auto = normalizedOp !== 'delete' && (kind === 'inference' || (direct && (kind === 'observation' ||
+      (speakerId === binding.subjectId && explicitPreference.test(qTrim)))));
+    const alignedClaim = (kind === 'inference' || normalizedOp === 'delete') ? claim.trim() : chars.slice(start, end).join('').trim();
+    return [{
+      candidateId: `${chunk.jobId}:${index}`,
+      op: normalizedOp,
+      kind,
+      topic: topic.trim(),
+      claim: alignedClaim,
+      speakerId,
+      observer: typeof observer === 'string' && observer.trim() ? observer.trim() : speakerId,
+      observed: typeof observed === 'string' && observed.trim() ? observed.trim() : binding.subjectId,
+      auto,
+      ...(unit?.reportedHolderId ? { reportedHolderId: unit.reportedHolderId } : {}),
+      evidence: { ...binding.source, selector: codepointSelector(chunk.start + start, chunk.start + end) },
+    }];
+  });
+  if (shell.candidates.length && !candidates.length)
+    throw issue('MODEL_EVIDENCE_INVALID', 'agent.extract', 'no candidate matched a sentence in the source passage');
+  return candidates;
+}
+
+function recordFor(candidate, scope, version, id, promote = false) {
+  const inference = candidate.kind === 'inference';
+  const args = {
+    topic: { kind: 'literal', value: candidate.topic },
+    claim: { kind: 'literal', value: candidate.claim },
+    ...(candidate.observer ? { observer: { kind: 'literal', value: candidate.observer } } : {}),
+    ...(candidate.observed ? { observed: { kind: 'literal', value: candidate.observed } } : {}),
+  };
+  return { ref: { id, version }, subjectId: scope.subjectId, scope,
+    world: promote ? 'actual' : inference ? 'hypothetical' : 'reported',
+    sourceRefs: [candidate.evidence], valid: {}, commitSequence: 0,
+    payload: { kind: 'statement', utteranceAct: promote ? 'assert' : inference ? 'hypothesize' : 'report',
+      speakerId: candidate.speakerId, reportedHolderId: candidate.reportedHolderId,
+      modality: promote ? 'fact' : candidate.kind, valid: {}, interpretationStatus: inference && !promote ? 'proposed' : 'resolved',
+      expression: { kind: 'proposition', predicate: predicates[candidate.kind], arguments: args } } };
+}
+
+const groupId = (candidate, scope) => 'memory-' + safeName(JSON.stringify([
+  scope.subjectId, scope.memoryScopeId, candidate.kind, candidate.speakerId, topicKey(candidate.topic),
+])).slice(0, 40);
+
+function buildDraft(recordChanges, execution, id, expectedVersions, purpose, authorityRef = '') {
+  return { draftId: id, actorId: execution.caller.instanceId, authorityRef, expectedVersions,
+    sourceEvidence: recordChanges.flatMap(record => record.sourceRefs), recordChanges, relationChanges: [], purpose };
+}
+
+function existingMemoriesSummary(state, subjectId, scopeId, queryText = '', topK = 12) {
+  const list = [];
+  const qTerms = new Set(termFrequencies(queryText).tf.keys());
+  for (const [id, versions] of state.recordVersions.entries()) {
+    if (!id.startsWith('memory-') || state.deletedIds.has(id)) continue;
+    const head = versions.at(-1);
+    const rec = state.records.get(refKey({ id, version: head }));
+    if (!rec || rec.subjectId !== subjectId || rec.scope?.memoryScopeId !== scopeId) continue;
+    const args = rec.payload?.expression?.arguments;
+    if (args?.topic?.value && args?.claim?.value) {
+      let score = 0;
+      if (qTerms.size) {
+        const dTerms = termFrequencies(`${args.topic.value} ${args.claim.value}`).tf;
+        for (const t of qTerms) if (dTerms.has(t)) score++;
+      }
+      list.push({ topic: args.topic.value, claim: args.claim.value, modality: rec.payload.modality, _score: score });
+    }
+  }
+  const ranked = qTerms.size
+    ? [...list.filter(x => x._score > 0).sort((a, b) => b._score - a._score), ...list.filter(x => x._score === 0).slice(-4)]
+    : list.slice(-topK);
+  return ranked.slice(0, topK).map(({ _score, ...item }) => item);
+}
+
+export class MemoryAgent {
+  constructor(store, profile, auth) {
+    this.store = store;
+    this.profile = profile;
+    this.auth = auth;
+    this.pending = Promise.resolve();
+  }
+
+  async currentProfile() {
+    const profile = await loadProfile(this.profile.file);
+    if (profile.subjectId !== this.profile.subjectId || profile.instanceId !== this.profile.instanceId ||
+        profile.dataRootAbs !== this.profile.dataRootAbs || profile.anchorPathAbs !== this.profile.anchorPathAbs)
+      throw issue('AUTHORITY_REJECTED', 'agent.profile', 'profile identity changed, reopen memory');
+    return profile;
+  }
+
+  enqueue(action) {
+    const next = this.pending.then(action);
+    this.pending = next.then(() => {}, () => {});
+    return next;
+  }
+
+  status(scopeId) {
+    const { subjectId } = this.profile;
+    const active = this.store.policyFor(subjectId, scopeId);
+    this.auth.context(this.store, { scopeId });
+    if (active?.revoked) throw issue('SCOPE_MISMATCH', 'agent.status', 'scope is revoked');
+    const jobs = [...this.store.state.agentJobs.values()].filter(job => job.subjectId === subjectId && job.scopeId === scopeId);
+    return { configured: configured(this.profile, scopeId), completedChunks: jobs.length,
+      candidates: jobs.flatMap(job => job.candidates.map(candidate => ({ ...candidate,
+        review: this.store.state.agentReviews.get(candidate.candidateId) }))) };
+  }
+
+  run(scopeId, options = {}) {
+    return this.enqueue(() => this.process(scopeId, options));
+  }
+
+  async process(scopeId, { limit = 1, sourceRef } = {}) {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000)
+      throw issue('ADMISSION_REJECTED', 'agent.run', 'limit must be an integer from 1 to 1000');
+    let profile = await this.currentProfile();
+    if (!configured(profile, scopeId)) return { status: 'disabled', completed: 0 };
+    const records = this.store.state;
+    const sources = [...records.sources.values()].filter(binding =>
+      binding.subjectId === profile.subjectId && binding.scopeId === scopeId && binding.source.mediaType.startsWith('text/') &&
+      (!sourceRef || refKey(binding.result.ref) === refKey(sourceRef)) && !binding.deletedBy &&
+      records.bodies.has(refKey(binding.result.ref)));
+    let completed = 0;
+    for (const binding of sources) {
+      const ref = binding.result.ref;
+      const body = records.bodies.get(refKey(ref));
+      const sourceRecord = records.records.get(refKey(ref));
+      for (const chunk of chunksFor(binding, body)) {
+        if (records.agentJobs.has(chunk.jobId)) continue;
+        if (completed === limit) return { status: 'partial', completed };
+        profile = await this.currentProfile();
+        const config = profile.memoryAgent;
+        if (!configured(profile, scopeId)) return { status: 'disabled', completed };
+        const execution = authorityFor(profile, this.auth.trust).context(this.store, { scopeId });
+        this.store.validateScope(execution.authorizedScope, execution, 'agent.dispatch');
+        this.store.assertWritable('agent.dispatch');
+        if (!this.store.state.bodies.has(refKey(ref))) break;
+        const endpoint = endpointFor(config.endpoint, 'chat/completions');
+        const existing = existingMemoriesSummary(this.store.state, profile.subjectId, scopeId, chunk.text, 12);
+        const userPayload = existing.length ? { passage: chunk.text, existing_memories: existing } : { passage: chunk.text };
+        let candidates;
+        try {
+          const response = await modelPost(endpoint, {
+            model: config.model,
+            messages: [{ role: 'system', content: contract.system }, { role: 'user', content: JSON.stringify(userPayload) }],
+            temperature: 0, max_tokens: 1400, response_format: { type: 'json_object' },
+          }, { keyEnv: config.apiKeyEnv, timeoutMs: config.timeoutMs });
+          candidates = evidenceCandidates(response.choices?.[0]?.message?.content, binding, sourceRecord, chunk);
+        } catch (error) {
+          return { status: 'retryable', completed, source: ref, error: error.code ?? error.name };
+        }
+        const current = await this.currentProfile();
+        if (!configured(current, scopeId) || JSON.stringify(current.memoryAgent) !== JSON.stringify(config))
+          return { status: 'configuration_changed', completed };
+        const commitContext = authorityFor(current, this.auth.trust).context(this.store, { scopeId });
+        const result = await this.store.enqueue(() => this.accept(candidates, binding, chunk, commitContext));
+        if (result.status === 'source_changed') continue;
+        completed++;
+      }
+    }
+    return { status: 'completed', completed };
+  }
+
+  async accept(candidates, binding, chunk, execution) {
+    const state = this.store.state;
+    const scope = execution.authorizedScope;
+    if (state.bodies.get(refKey(binding.result.ref)) === undefined) return { status: 'source_changed' };
+    const records = [];
+    const expectedVersions = [];
+    const touched = new Set();
+    let hasExplicitUpdate = false;
+    for (const candidate of candidates) {
+      const id = groupId(candidate, scope);
+      if (!candidate.auto || touched.has(id)) {
+        candidate.status = 'awaiting_review';
+        continue;
+      }
+      const versions = state.recordVersions.get(id) ?? [];
+      const prior = versions.map(version => state.records.get(refKey({ id, version })))
+        .find(record => record?.payload?.expression?.arguments?.claim?.value === candidate.claim);
+      if (prior) {
+        Object.assign(candidate, { status: 'already_recorded', ref: prior.ref });
+        continue;
+      }
+      touched.add(id);
+      const head = versions.at(-1) ?? 0;
+      const record = recordFor(candidate, scope, head + 1, id);
+      if (head) expectedVersions.push({ id, version: head });
+      if (head && candidate.op === 'update') hasExplicitUpdate = true;
+      records.push(record);
+      Object.assign(candidate, {
+        status: head
+          ? (candidate.op === 'update' ? 'updated' : 'conflict_retained')
+          : candidate.kind === 'inference' ? 'inference' : 'recorded',
+        ref: record.ref,
+      });
+    }
+    const draft = records.length
+      ? buildDraft(records, execution, 'extract-' + chunk.jobId, expectedVersions, hasExplicitUpdate ? 'correct' : 'conflict')
+      : undefined;
+    const { sourceId, sourceVersion, mediaType } = binding.source;
+    return this.store.commitAgentResult(draft, { agentResult: {
+      jobId: chunk.jobId, subjectId: scope.subjectId, scopeId: scope.memoryScopeId,
+      source: { sourceId, sourceVersion, mediaType }, sourceRecord: binding.result.ref, contractVersion: contract.version,
+      candidates: candidates.map(({ auto, ...candidate }) => candidate),
+    } }, execution);
+  }
+
+  decide(scopeId, candidateId, { action, expected } = {}) {
+    return this.enqueue(() => this.store.enqueue(async () => {
+      if (!ACTIONS.has(action)) throw issue('ADMISSION_REJECTED', 'agent.review', 'use retain, replace, promote, or dismiss');
+      const execution = this.auth.context(this.store, { scopeId });
+      this.store.checked(execution, execution.authorizedScope, 'agent.review', true);
+      this.store.validateScope(execution.authorizedScope, execution, 'agent.review');
+      const scope = execution.authorizedScope;
+      const job = this.store.state.agentJobs.get(candidateId.split(':')[0]);
+      const candidate = job?.subjectId === scope.subjectId && job.scopeId === scopeId && job.candidates.find(c => c.candidateId === candidateId);
+      if (!candidate) throw issue('ADMISSION_REJECTED', 'agent.review', 'candidate is unavailable in this scope');
+      const previous = this.store.state.agentReviews.get(candidateId);
+      if (previous?.action === action) return previous;
+      if (previous && !(previous.action === 'retain' && ['replace', 'promote'].includes(action)))
+        throw issue('VERSION_CONFLICT', 'agent.review', 'candidate already has a recorded decision');
+      const review = { candidateId, action, subjectId: scope.subjectId, scopeId, decidedAt: new Date().toISOString() };
+      if (action === 'dismiss' || (action === 'retain' && candidate.ref))
+        return this.store.commitAgentResult(undefined, { agentReview: review }, execution);
+      const binding = this.store.state.sources.get(sourceKey(candidate.evidence, scope.subjectId, scopeId));
+      if (!binding || !this.store.state.bodies.has(refKey(binding.result.ref)))
+        throw issue('ADMISSION_REJECTED', 'agent.review', 'original evidence is unavailable');
+      const id = groupId(candidate, scope);
+      const head = this.store.state.recordVersions.get(id)?.at(-1) ?? 0;
+      if (action === 'replace' || action === 'promote') {
+        if (!expected || expected.id !== id || expected.version !== head)
+          throw issue('VERSION_CONFLICT', 'agent.review', 'confirm the current target record and version', undefined, { ref: { id, version: head } });
+      }
+      const record = recordFor(candidate, scope, head + 1, id, action === 'promote');
+      const draft = buildDraft([record], execution, 'review-' + candidateId + ':' + action, head ? [{ id, version: head }] : [],
+        action === 'replace' ? 'correct' : 'conflict', 'local-review:' + candidateId);
+      return this.store.commitAgentResult(draft, { agentReview: { ...review, ref: record.ref } }, execution);
+    }));
+  }
+}

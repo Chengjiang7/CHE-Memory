@@ -1,0 +1,37 @@
+{
+  "name": "che-memory",
+  "version": "2.7.1",
+  "description": "Zero-dependency local Agentic Memory plugin for Node.js 22+ with pure-file ledger storage (M01-M07).",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "che-memory": "./packages/memory-standalone/bin/che-memory.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./packages/memory-standalone/types/index.d.ts",
+      "import": "./packages/memory-standalone/src/session.mjs"
+    }
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "che-memory.cmd",
+    "docs",
+    "examples",
+    "schemas",
+    "packages/memory-standalone",
+    "packages/memory-filestore/src",
+    "packages/memory-filestore/test",
+    "packages/memory-host"
+  ],
+  "scripts": {
+    "cli": "node packages/memory-standalone/bin/che-memory.mjs",
+    "test:core": "node --test packages/memory-filestore/test/*.test.mjs",
+    "test:standalone": "node --test packages/memory-standalone/test/*.test.mjs",
+    "test": "npm run test:core && npm run test:standalone"
+  }
+}

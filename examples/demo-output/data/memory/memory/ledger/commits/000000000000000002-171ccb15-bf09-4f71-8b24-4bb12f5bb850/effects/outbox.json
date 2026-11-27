@@ -1,0 +1,13 @@
+[
+  {
+    "workKey": "projection@2",
+    "kind": "rebuild_derived_indexes",
+    "basedOnSequence": 2,
+    "scopeVersions": [
+      {
+        "scopeId": "example-scope",
+        "policyVersion": 1
+      }
+    ]
+  }
+]
