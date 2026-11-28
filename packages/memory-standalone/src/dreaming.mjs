@@ -5,7 +5,7 @@ import { L1_SPEC } from '../../memory-filestore/src/maintenance/processors.mjs';
 const MAX_ACCUMULATED_BYTES = 184 * 1024;
 const MAX_LOGICAL_INTERVAL = 6.5 * 24 * 60 * 60 * 1000;
 
-export async function runDreaming(store, execution, { maxBatches = 4, processorId } = {}) {
+export async function runDreaming(store, execution, { maxBatches = 4, processorId, mode = 'daily', force = false } = {}) {
   const subjectId = execution.subjectId;
   const scopeId = execution.authorizedScope.memoryScopeId;
   const key = targetKey(subjectId, scopeId, `scope:${scopeId}`, processorId ?? L1_SPEC.id);
@@ -29,13 +29,13 @@ export async function runDreaming(store, execution, { maxBatches = 4, processorI
     latest = Math.max(latest, when);
   }
   const elapsedMs = bytes ? latest - (Number.isFinite(previousTime) ? previousTime : first) : 0;
-  const triggerReason = checkpoint?.morePending ? 'resume_accumulated_batch'
+  const triggerReason = force || mode==='deep' ? 'explicit_deep' : checkpoint?.morePending ? 'resume_accumulated_batch'
     : bytes >= MAX_ACCUMULATED_BYTES ? 'history_bytes'
     : elapsedMs >= MAX_LOGICAL_INTERVAL ? 'logical_time' : undefined;
   if (!triggerReason) return { status: 'idle', bytes, elapsedMs };
   const batches = [];
   for (let i = 0; i < maxBatches; i++) {
-    const work = await store.admin.maintain({ level: 'L1', scopeId, triggerReason, processorId }, execution);
+    const work = await store.admin.maintain({ level: 'L1', scopeId, triggerReason, processorId, mode }, execution);
     batches.push(work);
     if (work.status !== 'completed' || !work.morePending) return { status: work.status, triggerReason, batches };
   }

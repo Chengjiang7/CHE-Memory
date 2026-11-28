@@ -1,0 +1,48 @@
+{
+  "pipelineVersion": "che-benchmark-memory-v3-closure-r5",
+  "selected": [
+    "1.0"
+  ],
+  "run": "smoke-1.0-C-r5",
+  "candidates": 16,
+  "concurrency": 4,
+  "smoke": 1,
+  "mode": "memory-full",
+  "planOnly": true,
+  "ranking": {
+    "temporalIndex": true,
+    "stateCandidates": true,
+    "focusedPassages": true,
+    "longTextIndex": true,
+    "parallelQueries": 2
+  },
+  "reranker": {
+    "enabled": true,
+    "endpoint": "https://example.org/rerank",
+    "model": "test",
+    "format": "cohere"
+  },
+  "semanticPrecompute": true,
+  "ruleFallback": false,
+  "deliveryDedup": false,
+  "summaryCache": "disk",
+  "maxBytes": 64000,
+  "dreamingMode": "daily",
+  "rawOnly": false,
+  "autoFastPath": false,
+  "dreaming": true,
+  "enableExtract": true,
+  "ablation": "C",
+  "enableAudit": false,
+  "enableDreamingAudit": false,
+  "reconstructionPath": "precomputed",
+  "programmaticRetrieval": true,
+  "semanticReconstruction": false,
+  "level": "L1",
+  "tokenBudget": 256000,
+  "enableMindTools": false,
+  "embeddings": null,
+  "answerModel": "qwen3.8-flash",
+  "judgeModel": "qwen3.8-flash",
+  "retrieverModel": "qwen3.8-flash"
+}

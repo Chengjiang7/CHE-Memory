@@ -34,8 +34,9 @@ export async function runMaintenance(store, request, execution) {
   row = await store.workQueue.transition(row.workKey, 'running', { attempt: row.attempt + 1 });
   if (store.faultAt) await store.faultAt('maintenance:running');
   let result;
+  const snapshot=snapshotFor(store,plan);
   try {
-    result = await processor.run({ plan: { ...plan, workKey: row.workKey }, snapshot: snapshotFor(store, plan), level });
+    result = await processor.run({ plan: { ...plan, workKey: row.workKey }, snapshot, level, mode:request.mode });
     if (!Array.isArray(result?.projections) || !result.projections.length || result.projections.some(p => typeof p.projectionId !== 'string'))
       throw Object.assign(new Error('processor returned no valid projections'), { code: 'PROCESSOR_OUTPUT_INVALID' });
   } catch (error) {
@@ -43,7 +44,7 @@ export async function runMaintenance(store, request, execution) {
     await store.workQueue.transition(row.workKey, next, { lastError: { code: error.code ?? 'PROCESSOR_FAILED', phase: `maintenance.${level}.run`, cause: error.message } });
     return { status: next, workKey: row.workKey, error: { code: error.code ?? 'PROCESSOR_FAILED', message: error.message } };
   }
-  row = await store.workQueue.transition(row.workKey, 'prepared', { result: { projections: result.projections, definitionRefs: result.definitionRefs ?? [],
+  row = await store.workQueue.transition(row.workKey, 'prepared', { readVersions:[...new Map([...row.readVersions,...snapshot.additionalReadVersions()].map(r=>[`${r.id}@${r.version}`,r])).values()], result: { projections: result.projections, definitionRefs: result.definitionRefs ?? [],
     algorithmFingerprint: result.algorithmFingerprint }, lease: undefined });
   if (store.faultAt) await store.faultAt('maintenance:prepared');
   if (prepareOnly) return { status: 'prepared', workKey: row.workKey, demandGroupKey: row.demandGroupKey, inputCut: row.inputCut };

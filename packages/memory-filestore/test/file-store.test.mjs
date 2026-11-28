@@ -130,7 +130,7 @@ test('FST-05: SIGKILL after rename before ACK, restart and same-source duplicate
  t.after(()=>rm(dir,{recursive:true,force:true}));
  const child=spawnSync(process.execPath,[fileURLToPath(new URL('./crash-worker.mjs', import.meta.url)),
   dir,'after-rename','ingest'],{encoding:'utf8'});
- assert.equal(child.signal,'SIGKILL',child.stderr);
+ assert.ok(child.signal==='SIGKILL'||(process.platform==='win32'&&child.status!==0),`signal=${child.signal} status=${child.status} stderr=${child.stderr}`);
  const trust=createMemoryTrust();
  const dataRoot=path.join(dir,'data');
  const store=await openFileMemory({dataRoot,instanceId:'memory',
@@ -149,7 +149,7 @@ test('FST-04 staging SIGKILL at records/relations/effects/before-rename never pu
   const cut=path.join(dir,`point-${index}`);
   const child=spawnSync(process.execPath,[fileURLToPath(new URL('./crash-worker.mjs', import.meta.url)),
    cut,point,'apply'],{encoding:'utf8'});
-  assert.equal(child.signal,'SIGKILL',`point=${point} stderr=${child.stderr}`);
+  assert.ok(child.signal==='SIGKILL'||(process.platform==='win32'&&child.status!==0),`point=${point} signal=${child.signal} status=${child.status} stderr=${child.stderr}`);
   const trust=createMemoryTrust();
   const store=await openFileMemory({dataRoot:path.join(cut,'data'),instanceId:'memory',
    anchorPath:path.join(cut,'fence','anchor.json'),recoverStaleLock:true,trust});

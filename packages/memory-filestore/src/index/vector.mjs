@@ -1,3 +1,4 @@
+import {annCandidates,invalidateANN} from './usearch-backend.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -158,12 +159,15 @@ export class VectorIndex {
     }
 
     const added = [];
+    // Invalidate before mutating vectors, including a refresh interrupted before persistence.
+    if(todo.length||removed.length)invalidateANN(partition);
     for (let start = 0; start < todo.length; start += 16) {
       const batch = todo.slice(start, start + 16);
       const vectors = await this.embed(batch.map(item => item.text), this.refreshTimeoutMs, [scopeId]);
       const embedded = vectors.map(normalized);
       if (embedded.length !== batch.length || embedded.some(vector => !vector || vector.length !== embedded[0].length))
         throw new Error('Invalid local embedding vectors');
+      invalidateANN(partition); // A concurrent search may have rebuilt while awaiting embeddings.
       const batchDim = embedded[0]?.length ?? null;
       if (batchDim && partition.dim !== null && partition.dim !== batchDim) {
         // Model dimension changed: discard stale vectors and force clean compaction
@@ -178,6 +182,7 @@ export class VectorIndex {
       });
     }
 
+    if(removed.length)invalidateANN(partition);
     for (const key of removed) partition.docs.delete(key);
 
     if (added.length || removed.length) {
@@ -219,7 +224,7 @@ export class VectorIndex {
     const vector = normalized(embedding);
     if (!vector) return result;
     const hits = [];
-    done: for (const { docs } of partitions) for (const doc of docs.values()) {
+    done: for (const partition of partitions) for (const doc of (annCandidates(partition,vector,deadline)??partition.docs.values())) {
       if (performance.now() >= deadline) break done;
       if (doc.vector.length !== vector.length) continue;
       const score = dotFloat32(doc.vector, vector);

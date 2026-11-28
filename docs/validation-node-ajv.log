@@ -1,0 +1,656 @@
+
+> che-memory-lite@1.0.0 test
+> npm run test:core && npm run test:standalone
+
+
+> che-memory-lite@1.0.0 test:core
+> node --test packages/memory-filestore/test/*.test.mjs
+
+TAP version 13
+# Subtest: domain-temporal: source zone, Chinese numerals, DST day length, unknown without zone
+ok 1 - domain-temporal: source zone, Chinese numerals, DST day length, unknown without zone
+  ---
+  duration_ms: 25.762477
+  type: 'test'
+  ...
+# Subtest: domain-schema: validated once at entry, strict top level, precise paths
+ok 2 - domain-schema: validated once at entry, strict top level, precise paths
+  ---
+  duration_ms: 1.552408
+  type: 'test'
+  ...
+# Subtest: domain-revisions: correct hides at every validAt, change splits, conflict keeps both
+ok 3 - domain-revisions: correct hides at every validAt, change splits, conflict keeps both
+  ---
+  duration_ms: 2.607321
+  type: 'test'
+  ...
+# Subtest: domain-retention: hot window is not deletion; only owned media expire
+ok 4 - domain-retention: hot window is not deletion; only owned media expire
+  ---
+  duration_ms: 0.292344
+  type: 'test'
+  ...
+# Subtest: FST-01/02/03/14/22: real bytes, immutable commit, restart, dedupe, no DB
+ok 5 - FST-01/02/03/14/22: real bytes, immutable commit, restart, dedupe, no DB
+  ---
+  duration_ms: 150.349881
+  type: 'test'
+  ...
+# Subtest: FST-04/06/17/18: apply atomically packages Record Relation Outbox; version conflict, checkpoint
+ok 6 - FST-04/06/17/18: apply atomically packages Record Relation Outbox; version conflict, checkpoint
+  ---
+  duration_ms: 113.170444
+  type: 'test'
+  ...
+# Subtest: FST-07/09/16: second writer refused, immutable hash corruption diagnosed, forged grant denied
+ok 7 - FST-07/09/16: second writer refused, immutable hash corruption diagnosed, forged grant denied
+  ---
+  duration_ms: 68.746621
+  type: 'test'
+  ...
+# Subtest: FST-12/13: revoke filters at read; old backup cannot bypass outside policy fence
+ok 8 - FST-12/13: revoke filters at read; old backup cannot bypass outside policy fence
+  ---
+  duration_ms: 99.634592
+  type: 'test'
+  ...
+# Subtest: FST-05: SIGKILL after rename before ACK, restart and same-source duplicate
+ok 9 - FST-05: SIGKILL after rename before ACK, restart and same-source duplicate
+  ---
+  duration_ms: 248.970594
+  type: 'test'
+  ...
+# Subtest: FST-04 staging SIGKILL at records/relations/effects/before-rename never publishes half of apply
+ok 10 - FST-04 staging SIGKILL at records/relations/effects/before-rename never publishes half of apply
+  ---
+  duration_ms: 754.003165
+  type: 'test'
+  ...
+# Subtest: FST-15/17: source_reference_only lacks snapshot proof; unverifiable artifact deferred; no false absence
+ok 11 - FST-15/17: source_reference_only lacks snapshot proof; unverifiable artifact deferred; no false absence
+  ---
+  duration_ms: 36.275153
+  type: 'test'
+  ...
+# Subtest: FST-17: exact lexical full-ledger query yields bounded absence, broad query remains best-effort
+ok 12 - FST-17: exact lexical full-ledger query yields bounded absence, broad query remains best-effort
+  ---
+  duration_ms: 49.345616
+  type: 'test'
+  ...
+# Subtest: FST-12/18: pending projection Cut cannot checkpoint after policy epoch changed
+ok 13 - FST-12/18: pending projection Cut cannot checkpoint after policy epoch changed
+  ---
+  duration_ms: 77.672648
+  type: 'test'
+  ...
+# Subtest: FST-09: manifest metadata is hash sealed, not only record bodies
+ok 14 - FST-09: manifest metadata is hash sealed, not only record bodies
+  ---
+  duration_ms: 56.443835
+  type: 'test'
+  ...
+# Subtest: Lite keeps exact vector search; no approximate candidate truncation
+ok 15 - Lite keeps exact vector search; no approximate candidate truncation
+  ---
+  duration_ms: 3.395016
+  type: 'test'
+  ...
+# Subtest: R31-FIX-15/20 source identity reuses physical source, but segregates record refs by scope
+ok 16 - R31-FIX-15/20 source identity reuses physical source, but segregates record refs by scope
+  ---
+  duration_ms: 223.865255
+  type: 'test'
+  ...
+# Subtest: R31-FIX-05 same draftId changed input is an actual VERSION_CONFLICT, including after restart
+ok 17 - R31-FIX-05 same draftId changed input is an actual VERSION_CONFLICT, including after restart
+  ---
+  duration_ms: 102.118002
+  type: 'test'
+  ...
+# Subtest: R31-FIX-07 record time ranges and asKnownAt preserve historical knowledge
+ok 18 - R31-FIX-07 record time ranges and asKnownAt preserve historical knowledge
+  ---
+  duration_ms: 142.227181
+  type: 'test'
+  ...
+# Subtest: R31-FIX-10 active versioned PredicateSpec validates roles and historical hash survives restart
+ok 19 - R31-FIX-10 active versioned PredicateSpec validates roles and historical hash survives restart
+  ---
+  duration_ms: 96.868771
+  type: 'test'
+  ...
+# Subtest: R31-FIX-04 relation must cite a known exact ref version in legacy mode
+ok 20 - R31-FIX-04 relation must cite a known exact ref version in legacy mode
+  ---
+  duration_ms: 55.560155
+  type: 'test'
+  ...
+# Subtest: R31 Host-managed strictPredicate bootstrap does not rewrite definitions on restart
+ok 21 - R31 Host-managed strictPredicate bootstrap does not rewrite definitions on restart
+  ---
+  duration_ms: 142.901921
+  type: 'test'
+  ...
+# Subtest: R31 scope ownership blocks relations to an unauthorized scope in legacy compatibility mode
+ok 22 - R31 scope ownership blocks relations to an unauthorized scope in legacy compatibility mode
+  ---
+  duration_ms: 109.115225
+  type: 'test'
+  ...
+# Subtest: R31 migration: unmodified P2 demo immutable ledger remains readable and source replay is idempotent
+ok 23 - R31 migration: unmodified P2 demo immutable ledger remains readable and source replay is idempotent
+  ---
+  duration_ms: 70.062155
+  type: 'test'
+  ...
+# Subtest: R6 graph: reaches multi-hop candidates with bounded weighted paths and no cycles
+ok 24 - R6 graph: reaches multi-hop candidates with bounded weighted paths and no cycles
+  ---
+  duration_ms: 3.000096
+  type: 'test'
+  ...
+# Subtest: R6 graph: invisible endpoint and stale revision never become traversal bridges
+ok 25 - R6 graph: invisible endpoint and stale revision never become traversal bridges
+  ---
+  duration_ms: 1.677008
+  type: 'test'
+  ...
+# Subtest: semantic-expression: negation and quotation scope survive text similarity
+ok 26 - semantic-expression: negation and quotation scope survive text similarity
+  ---
+  duration_ms: 2.908091
+  type: 'test'
+  ...
+# Subtest: semantic-evidence: AND within branch, OR across branches, single root for same-source summaries
+ok 27 - semantic-evidence: AND within branch, OR across branches, single root for same-source summaries
+  ---
+  duration_ms: 1.537274
+  type: 'test'
+  ...
+# Subtest: semantic-discourse: every unit selector slices back to the verbatim text
+ok 28 - semantic-discourse: every unit selector slices back to the verbatim text
+  ---
+  duration_ms: 6.243663
+  type: 'test'
+  ...
+# Subtest: semantic-trial: latest revision per basis, decline separate, prepared not adoption
+ok 29 - semantic-trial: latest revision per basis, decline separate, prepared not adoption
+  ---
+  duration_ms: 1.18654
+  type: 'test'
+  ...
+# Subtest: index-tokenizer: CJK bigrams strong, function bigrams weak, single char not a match for 红茶
+ok 30 - index-tokenizer: CJK bigrams strong, function bigrams weak, single char not a match for 红茶
+  ---
+  duration_ms: 3.107693
+  type: 'test'
+  ...
+# Subtest: index-lexical: partitions isolated, BM25 ordering, persisted generation, corrupt file discarded
+ok 31 - index-lexical: partitions isolated, BM25 ordering, persisted generation, corrupt file discarded
+  ---
+  duration_ms: 53.313027
+  type: 'test'
+  ...
+# Subtest: maintenance-workkey/queue: trigger excluded from key; demand coalescing; invalid transitions refused
+ok 32 - maintenance-workkey/queue: trigger excluded from key; demand coalescing; invalid transitions refused
+  ---
+  duration_ms: 25.348958
+  type: 'test'
+  ...
+1..32
+# tests 32
+# suites 0
+# pass 32
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1883.289975
+
+> che-memory-lite@1.0.0 test:standalone
+> node --test packages/memory-standalone/test/*.test.mjs
+
+TAP version 13
+# Subtest: Lite dependency boundary and explicit edition identity
+ok 1 - Lite dependency boundary and explicit edition identity
+  ---
+  duration_ms: 167.995659
+  type: 'test'
+  ...
+# Subtest: Lite default: capture without summary file or model call, lazy L0 and L2 survive restart
+ok 2 - Lite default: capture without summary file or model call, lazy L0 and L2 survive restart
+  ---
+  duration_ms: 237.148062
+  type: 'test'
+  ...
+# Subtest: ST-01: capture/ingest defaults to non-blocking defer=true and supports opt-in defer=false
+ok 3 - ST-01: capture/ingest defaults to non-blocking defer=true and supports opt-in defer=false
+  ---
+  duration_ms: 748.865153
+  type: 'test'
+  ...
+# Subtest: ST-02: NDJSON append-only VectorIndex + remote HTTPS config + >350ms timeout + restart reload
+ok 4 - ST-02: NDJSON append-only VectorIndex + remote HTTPS config + >350ms timeout + restart reload
+  ---
+  duration_ms: 561.699881
+  type: 'test'
+  ...
+# Subtest: ST-03: M03 LangMem insert/update + Honcho observer/observed + fenced JSON tolerance & hallucination guard
+ok 5 - ST-03: M03 LangMem insert/update + Honcho observer/observed + fenced JSON tolerance & hallucination guard
+  ---
+  duration_ms: 254.618948
+  type: 'test'
+  ...
+# Subtest: ST-04: dreaming returns idle when below accumulated thresholds
+ok 6 - ST-04: dreaming returns idle when below accumulated thresholds
+  ---
+  duration_ms: 46.12982
+  type: 'test'
+  ...
+# Subtest: ST-05: parseMemoryJson tolerance & Honcho scoreSurprisal filtering
+ok 7 - ST-05: parseMemoryJson tolerance & Honcho scoreSurprisal filtering
+  ---
+  duration_ms: 1.717514
+  type: 'test'
+  ...
+# Subtest: ST-06: M02 StateGraph + FileCheckpointer supports multi-step loop, interrupt & resume
+ok 8 - ST-06: M02 StateGraph + FileCheckpointer supports multi-step loop, interrupt & resume
+  ---
+  duration_ms: 13.907344
+  type: 'test'
+  ...
+# Subtest: ST-07: M05 plugin-native StateGraph multi-round retrieval + M06 L0/L1/L2 progressive reconstruction
+ok 9 - ST-07: M05 plugin-native StateGraph multi-round retrieval + M06 L0/L1/L2 progressive reconstruction
+  ---
+  duration_ms: 103.000094
+  type: 'test'
+  ...
+# Subtest: ST-08: M04 ImpressionStore supports Peer Card, Mental Model, and Letta readOnly Self Block
+ok 10 - ST-08: M04 ImpressionStore supports Peer Card, Mental Model, and Letta readOnly Self Block
+  ---
+  duration_ms: 55.311074
+  type: 'test'
+  ...
+# Subtest: ST-09: M04 createModelDreaming consolidates across batches, supersedes stale notes, and updates impressions
+ok 11 - ST-09: M04 createModelDreaming consolidates across batches, supersedes stale notes, and updates impressions
+  ---
+  duration_ms: 22.983911
+  type: 'test'
+  ...
+# Subtest: ST-10: thin bench/agents.mjs adapter preserves strict HISTORY_LEAK protection via plugin M05
+ok 12 - ST-10: thin bench/agents.mjs adapter preserves strict HISTORY_LEAK protection via plugin M05
+  ---
+  duration_ms: 54.062267
+  type: 'test'
+  ...
+# Subtest: ST-11: superseded Dreaming notes remain excluded after process restart via supersededRefs
+ok 13 - ST-11: superseded Dreaming notes remain excluded after process restart via supersededRefs
+  ---
+  duration_ms: 19.45415
+  type: 'test'
+  ...
+# Subtest: ST-12: EverOS FileTaskQueue persists pending jobs across restarts and drains safely
+ok 14 - ST-12: EverOS FileTaskQueue persists pending jobs across restarts and drains safely
+  ---
+  duration_ms: 76.441493
+  type: 'test'
+  ...
+# Subtest: ST-13: Letta mindTools() exposes native tool definitions and executes self_block updates + search
+ok 15 - ST-13: Letta mindTools() exposes native tool definitions and executes self_block updates + search
+  ---
+  duration_ms: 49.80184
+  type: 'test'
+  ...
+# Subtest: ST-14: ImpressionStore event log rebuilds deleted snapshot, enforces CAS & 2000-char self_block cap
+ok 16 - ST-14: ImpressionStore event log rebuilds deleted snapshot, enforces CAS & 2000-char self_block cap
+  ---
+  duration_ms: 55.730212
+  type: 'test'
+  ...
+# Subtest: ST-15: FileTaskQueue enforces idempotencyKey deduplication across crash/drain
+ok 17 - ST-15: FileTaskQueue enforces idempotencyKey deduplication across crash/drain
+  ---
+  duration_ms: 67.45989
+  type: 'test'
+  ...
+# Subtest: ST-16: Future Erasure guard - future supersededRefs do not erase memories at earlier time cut
+ok 18 - ST-16: Future Erasure guard - future supersededRefs do not erase memories at earlier time cut
+  ---
+  duration_ms: 22.173494
+  type: 'test'
+  ...
+# Subtest: ST-17: Full-system end-to-end synergistic simulation across all M01-M07 modules, CLI, and multi-session isolation
+ok 19 - ST-17: Full-system end-to-end synergistic simulation across all M01-M07 modules, CLI, and multi-session isolation
+  ---
+  duration_ms: 508.931131
+  type: 'test'
+  ...
+# Subtest: ST-18: Benchmark AnswerAgent executes Letta mindTools() tool_calls loop when enableMindTools=true
+ok 20 - ST-18: Benchmark AnswerAgent executes Letta mindTools() tool_calls loop when enableMindTools=true
+  ---
+  duration_ms: 42.879524
+  type: 'test'
+  ...
+# Subtest: ST-19: modelPost automatically retries HTTP 429 rate-limit responses and succeeds
+ok 21 - ST-19: modelPost automatically retries HTTP 429 rate-limit responses and succeeds
+  ---
+  duration_ms: 207.537091
+  type: 'test'
+  ...
+# Subtest: ST-20: Sibling Turn Expansion automatically pairs Turn 19 user utterance when only assistant reply matches query
+ok 22 - ST-20: Sibling Turn Expansion automatically pairs Turn 19 user utterance when only assistant reply matches query
+  ---
+  duration_ms: 72.221861
+  type: 'test'
+  ...
+# Subtest: ST-21: retriever preserves legitimate empty selection without retrying or forcing Top-6 fallback
+ok 23 - ST-21: retriever preserves legitimate empty selection without retrying or forcing Top-6 fallback
+  ---
+  duration_ms: 56.688096
+  type: 'test'
+  ...
+# [sanitize] retrieve: 丢弃越界候选编号 selected=1 notes=0
+# [sanitize] retrieve: 丢弃越界候选编号 selected=1 notes=0
+# [sanitize] retrieve\#2: 丢弃越界候选编号 selected=1 notes=0
+# [sanitize] retrieve\#3: 丢弃越界候选编号 selected=1 notes=0
+# [sanitize] 取材连续 3 次不可用(MEMORY_MODEL_RECOVER), 降级 RRF Top-1 原始片段
+# [sanitize] dreaming/model: JSON 尾逗号已自动修复
+# Subtest: ST-22: retriever sanitizes string & out-of-range IDs, and falls back to RRF Top-K only when all IDs invalid
+ok 24 - ST-22: retriever sanitizes string & out-of-range IDs, and falls back to RRF Top-K only when all IDs invalid
+  ---
+  duration_ms: 56.057159
+  type: 'test'
+  ...
+# Subtest: ST-23: parseMemoryJson repairs trailing commas and createModelDreaming sanitizes invalid rows per-item
+ok 25 - ST-23: parseMemoryJson repairs trailing commas and createModelDreaming sanitizes invalid rows per-item
+  ---
+  duration_ms: 51.42177
+  type: 'test'
+  ...
+# Subtest: ST-24: v2.5.0 0-LLM recent_anchor & due_anchor surface 24h turns and due reminders without LLM calls
+ok 26 - ST-24: v2.5.0 0-LLM recent_anchor & due_anchor surface 24h turns and due reminders without LLM calls
+  ---
+  duration_ms: 51.686988
+  type: 'test'
+  ...
+# Subtest: ST-25: v2.5.0 autoFastPath skips LLM decide on clear single-topic hit & LexicalIndex deferSave/flush works
+ok 27 - ST-25: v2.5.0 autoFastPath skips LLM decide on clear single-topic hit & LexicalIndex deferSave/flush works
+  ---
+  duration_ms: 101.56644
+  type: 'test'
+  ...
+# Subtest: ST-26: PromptRegistry & general reminder lexicon are centralized and domain-agnostic
+ok 28 - ST-26: PromptRegistry & general reminder lexicon are centralized and domain-agnostic
+  ---
+  duration_ms: 0.673194
+  type: 'test'
+  ...
+# Subtest: ST-27: matchesDueAnchor supports relative dates and excludes 上周X via negative lookbehind
+ok 29 - ST-27: matchesDueAnchor supports relative dates and excludes 上周X via negative lookbehind
+  ---
+  duration_ms: 0.40443
+  type: 'test'
+  ...
+# Subtest: ST-28: MemoryRetriever incremental source cache tracks new ingests cleanly
+ok 30 - ST-28: MemoryRetriever incremental source cache tracks new ingests cleanly
+  ---
+  duration_ms: 48.291838
+  type: 'test'
+  ...
+# Subtest: ST-29: deferred capture auto-enqueues extraction and drains exactly once after reopening
+ok 31 - ST-29: deferred capture auto-enqueues extraction and drains exactly once after reopening
+  ---
+  duration_ms: 132.326535
+  type: 'test'
+  ...
+# Subtest: ST-30: Dreaming projection and evidence-specific impressions commit atomically and survive reopen
+ok 32 - ST-30: Dreaming projection and evidence-specific impressions commit atomically and survive reopen
+  ---
+  duration_ms: 142.308449
+  type: 'test'
+  ...
+# Subtest: ST-31: deep Dreaming autonomously searches historical evidence then cites exact additional sources within bounded calls
+ok 33 - ST-31: deep Dreaming autonomously searches historical evidence then cites exact additional sources within bounded calls
+  ---
+  duration_ms: 33.162459
+  type: 'test'
+  ...
+# Subtest: ST-32: L2 reconstruction uses authorized original source open, and includes same-session neighboring context
+ok 34 - ST-32: L2 reconstruction uses authorized original source open, and includes same-session neighboring context
+  ---
+  duration_ms: 100.520161
+  type: 'test'
+  ...
+# Subtest: ST-33: read-only profile, forged evidence, and force cannot mutate authoritative impressions
+ok 35 - ST-33: read-only profile, forged evidence, and force cannot mutate authoritative impressions
+  ---
+  duration_ms: 35.579069
+  type: 'test'
+  ...
+# Subtest: ST-34: interrupted retrieval resumes collected candidates and budget without restarting search
+ok 36 - ST-34: interrupted retrieval resumes collected candidates and budget without restarting search
+  ---
+  duration_ms: 61.380821
+  type: 'test'
+  ...
+# Subtest: ST-35: complete immutable task contracts and bounded tool registry
+ok 37 - ST-35: complete immutable task contracts and bounded tool registry
+  ---
+  duration_ms: 8.31733
+  type: 'test'
+  ...
+# Subtest: ST-36: independent admission audit pass/drop/hold and model-tier routing
+ok 38 - ST-36: independent admission audit pass/drop/hold and model-tier routing
+  ---
+  duration_ms: 115.568445
+  type: 'test'
+  ...
+# Subtest: ST-37: malformed independent audit fails closed without committing candidates
+ok 39 - ST-37: malformed independent audit fails closed without committing candidates
+  ---
+  duration_ms: 84.379796
+  type: 'test'
+  ...
+# Subtest: ST-38: SDK defaults to authorized profile retrieval and semantic reconstruction model; retains evidence
+ok 40 - ST-38: SDK defaults to authorized profile retrieval and semantic reconstruction model; retains evidence
+  ---
+  duration_ms: 96.315149
+  type: 'test'
+  ...
+# Subtest: ST-39: invalid semantic citations and exhausted budget fall back to original materials
+ok 41 - ST-39: invalid semantic citations and exhausted budget fall back to original materials
+  ---
+  duration_ms: 60.697411
+  type: 'test'
+  ...
+# Subtest: ST-40: opt-in standalone background scheduler drains durable queue and stops on close
+ok 42 - ST-40: opt-in standalone background scheduler drains durable queue and stops on close
+  ---
+  duration_ms: 265.998175
+  type: 'test'
+  ...
+# Subtest: ST-41: deep consolidation can autonomously open old evidence from a prior memory and stop early
+ok 43 - ST-41: deep consolidation can autonomously open old evidence from a prior memory and stop early
+  ---
+  duration_ms: 26.230478
+  type: 'test'
+  ...
+# Subtest: ST-42: standalone configured model closure: capture, audit, deep Dreaming, recall, semantic restoration, reopen
+ok 44 - ST-42: standalone configured model closure: capture, audit, deep Dreaming, recall, semantic restoration, reopen
+  ---
+  duration_ms: 325.017383
+  type: 'test'
+  ...
+# Subtest: ST-43: failed queue persists, can be reactivated only by ID and scope, then completes
+ok 45 - ST-43: failed queue persists, can be reactivated only by ID and scope, then completes
+  ---
+  duration_ms: 78.058754
+  type: 'test'
+  ...
+# Subtest: ST-44: completed model stage replay, invalid response excluded, cumulative cap survives restart
+ok 46 - ST-44: completed model stage replay, invalid response excluded, cumulative cap survives restart
+  ---
+  duration_ms: 29.291845
+  type: 'test'
+  ...
+# Subtest: ST-45: legacy unbound supersedes cannot retire a memory; invalid per-item mapping rejects
+ok 47 - ST-45: legacy unbound supersedes cannot retire a memory; invalid per-item mapping rejects
+  ---
+  duration_ms: 10.202663
+  type: 'test'
+  ...
+# Subtest: ST-46: independent consolidation audit filters replacement and impressions; hold prevents commit
+ok 48 - ST-46: independent consolidation audit filters replacement and impressions; hold prevents commit
+  ---
+  duration_ms: 6.850407
+  type: 'test'
+  ...
+# Subtest: ST-47: custom memory schema operation/field validation and real encoding pipeline
+ok 49 - ST-47: custom memory schema operation/field validation and real encoding pipeline
+  ---
+  duration_ms: 105.449107
+  type: 'test'
+  ...
+# Subtest: ST-48: precomputed and live reconstruction are independently selectable; L2 opens original
+ok 50 - ST-48: precomputed and live reconstruction are independently selectable; L2 opens original
+  ---
+  duration_ms: 47.955247
+  type: 'test'
+  ...
+# Subtest: ST-49: encoding checkpoint survives restart after audit error, extraction not billed twice
+ok 51 - ST-49: encoding checkpoint survives restart after audit error, extraction not billed twice
+  ---
+  duration_ms: 215.223537
+  type: 'test'
+  ...
+# Subtest: ST-50: prompt versions are immutable and R3 schema rejects out-of-range or extra fields
+ok 52 - ST-50: prompt versions are immutable and R3 schema rejects out-of-range or extra fields
+  ---
+  duration_ms: 3.890589
+  type: 'test'
+  ...
+# Subtest: ST-51: evidence-track retrieval recovers a compressed note whose source alone has the query term
+ok 53 - ST-51: evidence-track retrieval recovers a compressed note whose source alone has the query term
+  ---
+  duration_ms: 116.392609
+  type: 'test'
+  ...
+# Subtest: ST-52: configured Dreaming audit retries after restart while completed synthesis is replayed
+ok 54 - ST-52: configured Dreaming audit retries after restart while completed synthesis is replayed
+  ---
+  duration_ms: 200.116214
+  type: 'test'
+  ...
+# Subtest: ST-53: semantic reconstruction successful stage replays after reopening same authorized context
+ok 55 - ST-53: semantic reconstruction successful stage replays after reopening same authorized context
+  ---
+  duration_ms: 96.90054
+  type: 'test'
+  ...
+# Subtest: R4-01: legacy ranking and top-level model routing honor explicit precedence
+ok 56 - R4-01: legacy ranking and top-level model routing honor explicit precedence
+  ---
+  duration_ms: 83.426079
+  type: 'test'
+  ...
+# Subtest: R4-02: deterministic signal candidates, unicode anchors, and focused excerpts
+ok 57 - R4-02: deterministic signal candidates, unicode anchors, and focused excerpts
+  ---
+  duration_ms: 15.81434
+  type: 'test'
+  ...
+# Subtest: R4-03: rule preview remains review-only and indexed recall exposes verified anchor
+ok 58 - R4-03: rule preview remains review-only and indexed recall exposes verified anchor
+  ---
+  duration_ms: 76.447785
+  type: 'test'
+  ...
+# Subtest: R4-04: semantic summaries are source-bound and raw-only remains extractive
+ok 59 - R4-04: semantic summaries are source-bound and raw-only remains extractive
+  ---
+  duration_ms: 105.753809
+  type: 'test'
+  ...
+# Subtest: R4-05: reranker validates permutation and degrades on malformed response
+ok 60 - R4-05: reranker validates permutation and degrades on malformed response
+  ---
+  duration_ms: 94.749126
+  type: 'test'
+  ...
+# Subtest: R4-06: structured type identities require nonempty declared string fields
+ok 61 - R4-06: structured type identities require nonempty declared string fields
+  ---
+  duration_ms: 5.644423
+  type: 'test'
+  ...
+# Subtest: R4-07: explicit delivery dedup is scoped, optional, and does not remove history
+ok 62 - R4-07: explicit delivery dedup is scoped, optional, and does not remove history
+  ---
+  duration_ms: 56.40608
+  type: 'test'
+  ...
+# Subtest: R4-08: uncertain remote failure keeps conservative call budget reserved
+ok 63 - R4-08: uncertain remote failure keeps conservative call budget reserved
+  ---
+  duration_ms: 24.075697
+  type: 'test'
+  ...
+# Subtest: R4-09: original cleanup leaves lightweight provenance without original slice
+ok 64 - R4-09: original cleanup leaves lightweight provenance without original slice
+  ---
+  duration_ms: 116.293347
+  type: 'test'
+  ...
+# Subtest: R5-01: date roles, independent evidence candidates, negation, relative months, timezones and unresolved slots
+ok 65 - R5-01: date roles, independent evidence candidates, negation, relative months, timezones and unresolved slots
+  ---
+  duration_ms: 2.620746
+  type: 'test'
+  ...
+# Subtest: R5-02: budget refill occurs before delivery and hook-only payload is bounded
+ok 66 - R5-02: budget refill occurs before delivery and hook-only payload is bounded
+  ---
+  duration_ms: 99.430716
+  type: 'test'
+  ...
+# Subtest: R5-03: persistent passage index returns late evidence and survives reopening
+ok 67 - R5-03: persistent passage index returns late evidence and survives reopening
+  ---
+  duration_ms: 215.429391
+  type: 'test'
+  ...
+# Subtest: R5-04: benchmark switches configure actual profile and retrieval parameters
+ok 68 - R5-04: benchmark switches configure actual profile and retrieval parameters
+  ---
+  duration_ms: 3.633397
+  type: 'test'
+  ...
+# Subtest: R5-05: explicit same-slot candidates retain old and new observations without promotion
+ok 69 - R5-05: explicit same-slot candidates retain old and new observations without promotion
+  ---
+  duration_ms: 91.354789
+  type: 'test'
+  ...
+# Subtest: R6: durable project directive is recorded; a temporary directive cannot be automatically admitted
+ok 70 - R6: durable project directive is recorded; a temporary directive cannot be automatically admitted
+  ---
+  duration_ms: 152.865294
+  type: 'test'
+  ...
+# Subtest: R6: queue can enqueue during a running model task without reclaiming worker ownership
+ok 71 - R6: queue can enqueue during a running model task without reclaiming worker ownership
+  ---
+  duration_ms: 60.752586
+  type: 'test'
+  ...
+1..71
+# tests 71
+# suites 0
+# pass 71
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7280.36876

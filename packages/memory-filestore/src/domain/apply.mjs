@@ -3,6 +3,7 @@ import { refKey } from '../storage/ledger.mjs';
 import { headVersion, relationHeadVersion } from '../storage/state.mjs';
 import { draftHash, specKey, activationKey, validateRelationRoles } from '../r31-domain.mjs';
 import { revisionKind } from './revisions.mjs';
+import { validateImpression, IMPRESSION_CLASS } from './impression.mjs';
 import { categoryViolations } from './definitions.mjs';
 
 const roleValues = roles => Object.values(roles ?? {}).flatMap(v => Array.isArray(v) ? v : [v]);
@@ -67,6 +68,11 @@ export function planApply(store, draft, execution) {
       throw issue('SCOPE_MISMATCH', 'apply', 'record subject differs from authorized subject');
     const head = headVersion(s, record.ref.id);
     const prev = head ? s.records.get(refKey({ id: record.ref.id, version: head })) : undefined;
+    if (prev?.payload?.class === IMPRESSION_CLASS || record.payload?.class === IMPRESSION_CLASS || record.ref.id.startsWith('impression:')) {
+      validateImpression(store, record, prev, execution);
+      if (!draft.expectedVersions.some(v => v.id === record.ref.id && v.version === head))
+        throw issue('VERSION_CONFLICT', 'apply', 'impression update requires expected version');
+    }
     if (prev && (prev.subjectId !== record.subjectId || prev.scope.memoryScopeId !== record.scope.memoryScopeId))
       throw issue('SCOPE_MISMATCH', 'apply', 'record revision cannot change subject/scope ownership');
     if (s.deletedIds.has(record.ref.id)) throw issue('VERSION_CONFLICT', 'apply', `record ${record.ref.id} is behind a deletion barrier`);

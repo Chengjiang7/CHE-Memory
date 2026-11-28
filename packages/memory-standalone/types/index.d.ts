@@ -50,10 +50,20 @@ export interface RetrieveOptions {
   baseScope?: string;
   candidatesLimit?: number;
   rawOnly?: boolean;
+  programmatic?: boolean;
   recent?: string[];
-  /** Optional chat callback to enable M05 StateGraph slow-path autonomous retrieval. */
+  /** Optional trusted callback overriding the profile-authorized retrieval model. */
   chat?: (request: Record<string, unknown>) => Promise<Record<string, unknown>>;
+  semantic?: boolean;
+  reconstructionPath?: 'live'|'precomputed';
+  ranking?: {mode?:'legacy'|'weighted';weights?:Record<string,number>;graphDepth?:number;parallelQueries?:number;temporalIndex?:boolean;stateCandidates?:boolean;focusedPassages?:boolean;longTextIndex?:boolean;hooks?:boolean;deliveryMode?:'snippets'|'hooks';hookBudgetBytes?:number};
+  rerank?: boolean;
+  /** Exact delivery keys from prior authorized retrievals, only within the current host context. */
+  seenDeliveryKeys?: string[];
+  reconstructionChat?: (request: Record<string, unknown>) => Promise<Record<string, unknown>>;
   maxRounds?: number;
+  /** Total model-call budget for retrieval; actual usage or conservative UTF-8 estimate. */
+  tokenBudget?: number;
   autoFastPath?: boolean;
   flushPending?: boolean;
   level?: MemoryLevel;
@@ -78,7 +88,24 @@ export interface RetrieveResult {
   queries: string[];
   materialCounts: Record<string, { candidates: number; delivered: number }>;
   materials: Array<{ kind: string; sources: Record<string, unknown>[] }>;
+  semanticStatus: string;
+  reconstructionPath: 'live'|'precomputed';
+  precomputedHits: number;
+  semanticPrecomputedHits: number;
+  lazySummaryHits: number;
+  rerankStatus: string;
+  rerankCalls: number;
+  deliveryKeys: string[];
+  suppressedDeliveryCount: number;
+  hooks?: Array<Record<string, unknown>>;
+  deliveryMode?: 'snippets'|'hooks';
+  hookBytes?: number;
+  structuredCandidates?: Array<Record<string, unknown>>;
+  retrievalMode: 'raw' | 'agentic' | 'programmatic';
   graphSteps: number;
+  stoppedBy: string;
+  tokensUsed: number;
+  modelCalls: number;
   graphTrace: Array<{ node: string; next: string; step: number; elapsedMs: number }>;
 }
 
@@ -107,7 +134,6 @@ export interface ImpressionUpsertInput {
   readOnly?: boolean;
   sourceRefs?: Record<string, unknown>[];
   expectedVersion?: number;
-  force?: boolean;
 }
 
 export interface MindToolkit {
@@ -129,6 +155,8 @@ export interface MemoryPluginSession {
   recall(need: RecallNeed, options?: { scopeId?: string }): Promise<Record<string, unknown>>;
   open(request: Record<string, unknown>, options?: { scopeId?: string }): Promise<Record<string, unknown>>;
   retrieve(options: RetrieveOptions): Promise<RetrieveResult>;
+  prepareSummary(scopeId: string, sourceRef: MemoryRef): Promise<Record<string, unknown>>;
+  previewRules(sourceRef: MemoryRef, options?: {scopeId?: string}): Promise<{status:string;candidates:Array<Record<string,unknown>>}>;
   reconstruct(entries: Record<string, unknown>[], options?: { level?: MemoryLevel; maxBytes?: number }): ReconstructResult;
   flushPending(): Promise<Array<{ id: string; kind: string; status: string; output?: unknown; error?: string }>>;
   impressions: {
@@ -137,12 +165,16 @@ export interface MemoryPluginSession {
     query(queryText: string, scopeId?: string, limit?: number): Promise<ImpressionEntry[]>;
     history(id?: string, scopeId?: string): Promise<ImpressionEntry[]>;
     rebuild(scopeId?: string): Promise<{ entries: ImpressionEntry[] }>;
+    importLegacy(scopeId?: string): Promise<{ imported: number; errors?: string[] }>;
   };
   queue: {
-    enqueue(kind: 'extract' | 'dreaming' | 'vectors', payload?: Record<string, unknown>, options?: { idempotencyKey?: string }): Promise<Record<string, unknown>>;
+    enqueue(kind: 'extract' | 'dreaming' | 'vectors' | 'summary', payload?: Record<string, unknown>, options?: { idempotencyKey?: string }): Promise<Record<string, unknown>>;
     pending(): Promise<Record<string, unknown>[]>;
+    list(): Promise<Record<string,unknown>[]>;
+    retry(id:string): Promise<Record<string,unknown>>;
     drain(options?: { maxTasks?: number }): Promise<Array<{ id: string; kind: string; status: string }>>;
   };
+  modelUsage(): Promise<Record<string,unknown>>;
   prompts: {
     get(key: string): Record<string, unknown>;
     list(): Array<{ key: string; id: string; version: string; modelTier: string }>;
@@ -152,9 +184,12 @@ export interface MemoryPluginSession {
   runAgent(scopeId?: string, options?: { limit?: number; sourceRef?: MemoryRef }): Promise<Record<string, unknown>>;
   agentStatus(scopeId?: string): Promise<Record<string, unknown>>;
   review(candidateId: string, options: { scopeId?: string; action: 'retain' | 'replace' | 'promote' | 'dismiss'; expected?: MemoryRef }): Promise<Record<string, unknown>>;
-  dreaming(scopeId?: string): Promise<Record<string, unknown>>;
+  dreaming(scopeId?: string, options?: { mode?: 'daily' | 'deep'; force?: boolean; maxBatches?: number }): Promise<Record<string, unknown>>;
   refreshVectors(scopeId?: string, limit?: number): Promise<Record<string, unknown>>;
   cleanupOriginal(target: Record<string, unknown>, options?: { scopeId?: string; requestId?: string; expectedVersions?: MemoryRef[] }): Promise<Record<string, unknown>>;
+  startBackground(options?: { intervalMs?: number; maxTasks?: number }): void;
+  stopBackground(): Promise<void>;
+  backgroundStatus(): { running: boolean; busy: boolean; lastError?: string };
   close(): Promise<void>;
 }
 

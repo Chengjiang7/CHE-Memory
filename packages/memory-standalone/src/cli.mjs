@@ -97,7 +97,10 @@ async function updateModelConfig(flags, profile, key) {
     if (apiKeyEnv && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(apiKeyEnv)) throw new UsageError('--api-key-env expects an environment variable name');
   }
   return editProfile(profile, stored => {
-    stored[key] = { enabled, endpoint, model, ...(apiKeyEnv ? { apiKeyEnv } : {}), timeoutMs };
+    const deepRounds=flags['deep-rounds']===undefined?previous.deepRounds:Number(flags['deep-rounds']);
+    if(deepRounds!==undefined&&(!Number.isSafeInteger(deepRounds)||deepRounds<1||deepRounds>6))throw new UsageError('--deep-rounds 1..6');
+    const models={...previous.models,...(flags['fast-model']?{fast:flags['fast-model']}:{}),...(flags['reasoning-model']?{reasoning:flags['reasoning-model']}:{}),...(flags['audit-model']?{audit:flags['audit-model']}:{})};
+    stored[key] = { ...previous,enabled, endpoint, model, ...(apiKeyEnv ? { apiKeyEnv } : {}), timeoutMs,...(Object.keys(models).length?{models}:{}),...(['memoryAgent','dreamingModel'].includes(key)&&(flags.audit||flags['no-audit'])?{audit:!!flags.audit}:{}),...(key==='dreamingModel'&&deepRounds!==undefined?{deepRounds}:{}) };
     return stored[key];
   });
 }
@@ -210,6 +213,12 @@ const commands = {
       return session.review(candidateId, { scopeId, action: flags.action, expected: flags.expected ? parseRef(flags.expected) : undefined });
     throw new UsageError('agent status|run [--limit N]|decide <candidateId> --action retain|replace|promote|dismiss');
   },
+  async 'retrieval-config'(flags,env){return updateModelConfig(flags,env.profile,'retrievalModel');},
+  async 'retrieval-scope'(flags,env){return updateModelScope(flags,env.profile,'retrievalModel');},
+  async 'reconstruction-config'(flags,env){return updateModelConfig(flags,env.profile,'reconstructionModel');},
+  async 'reconstruction-scope'(flags,env){return updateModelScope(flags,env.profile,'reconstructionModel');},
+  async 'dreaming-config'(flags,env){return updateModelConfig(flags,env.profile,'dreamingModel');},
+  async 'dreaming-scope'(flags,env){return updateModelScope(flags,env.profile,'dreamingModel');},
   async 'agent-config'(flags, env) {
     return updateModelConfig(flags, env.profile, 'memoryAgent');
   },
@@ -272,6 +281,7 @@ const commands = {
   async maintain(flags, env) {
     const { store, auth, profile } = env;
     const ctx = auth.context(store, { scopeId: flags.scope ?? profile.defaultScopeId });
+    if (flags.deep) return env.session.dreaming(ctx.authorizedScope.memoryScopeId,{mode:'deep',maxBatches:1});
     if (flags.auto) return env.session.dreaming(ctx.authorizedScope.memoryScopeId);
     if (flags.list) return { work: await store.admin.listWork(), projections: store.admin.listProjections().map(({ projection, ...p }) => ({ ...p, scopeId: projection.scopeId, level: projection.level })) };
     if (flags.retention) return store.admin.applyRetention({ now: flags.now ? Date.parse(flags.now) : Date.now(), holds: flags.hold ? String(flags.hold).split(',') : [] }, ctx);
@@ -429,7 +439,16 @@ const commands = {
       level: flags.level ? String(flags.level).toUpperCase() : 'L1',
       candidatesLimit: flags.candidates ? Number(flags.candidates) : 16,
       rawOnly: !!flags['raw-only'],
+      ...(flags['reconstruction-path']?{reconstructionPath:String(flags['reconstruction-path'])}:{}),
+      ...(flags.semantic?{semantic:true}:flags['no-semantic']?{semantic:false}:{}),
+      autoFastPath: !flags['deep'] && !flags['no-auto-fast-path'],
+      ...(flags.ranking?{ranking:JSON.parse(String(flags.ranking))}:{}),
+      ...(flags['programmatic']?{programmatic:true}:{}),
+      ...(flags['max-bytes']?{maxBytes:Number(flags['max-bytes'])}:{}),
+      maxRounds: flags['max-rounds'] ? Number(flags['max-rounds']) : flags.deep ? 2 : 1,
+      ...(flags['thread-id']?{threadId:String(flags['thread-id'])}:{}),
       flushPending: !!flags['flush-pending'],
+      ...(flags['token-budget']?{tokenBudget:Number(flags['token-budget'])}:{}),
     });
   },
   async impressions(flags, { positional, profile, session }) {
@@ -439,6 +458,7 @@ const commands = {
     if (action === 'query') return session.impressions.query(String(flags.question ?? flags.q ?? ''), scopeId, flags.limit ? Number(flags.limit) : 5);
     if (action === 'history') return session.impressions.history(flags.id, scopeId);
     if (action === 'rebuild') return session.impressions.rebuild(scopeId);
+    if (action === 'import-legacy') return session.impressions.importLegacy(scopeId);
     if (action === 'upsert') {
       if (!flags.summary) throw new UsageError('impressions upsert needs --summary <text> [--topic <t>] [--kind peer_card|mental_model|self_block]');
       return session.impressions.upsert({
@@ -457,12 +477,21 @@ const commands = {
   async queue(flags, { positional, session }) {
     const action = positional[0] ?? 'pending';
     if (action === 'pending') return session.queue.pending();
+    if (action === 'list') return session.queue.list();
+    if (action === 'retry') {if(!flags.id)throw new UsageError('queue retry --id ID');return session.queue.retry(String(flags.id));}
     if (action === 'drain') return session.queue.drain({ maxTasks: flags.limit ? Number(flags.limit) : 32 });
+    if(action==='worker'){
+      // Hold the owner session open until SIGINT/SIGTERM; no separate service dependency.
+      session.startBackground({intervalMs:Number(flags['interval-ms']??5000),maxTasks:Number(flags.limit??8)});
+      await new Promise(resolve=>{const keepAlive=setInterval(()=>{},1000);const stop=()=>{clearInterval(keepAlive);process.off('SIGINT',stop);process.off('SIGTERM',stop);resolve();};process.once('SIGINT',stop);process.once('SIGTERM',stop);});
+      await session.stopBackground();return session.backgroundStatus();
+    }
     throw new UsageError('queue pending|drain [--limit N]');
   },
-  async version() { return { version: VERSION, node: process.version, databaseDependency: false }; },
+  async 'model-usage'(flags,{session}){return session.modelUsage();},
+  async version() { return { version: VERSION, edition: 'lite', node: process.version, databaseDependency: false, graphBackend: 'native', vectorBackend: 'native' }; },
 };
-const PROFILE_ONLY = new Set(['restore', 'import', 'agent-config', 'agent-scope', 'embedding-config', 'embedding-scope']);
+const PROFILE_ONLY = new Set(['restore', 'import', 'agent-config', 'agent-scope', 'embedding-config', 'embedding-scope','retrieval-config','retrieval-scope','reconstruction-config','reconstruction-scope','dreaming-config','dreaming-scope']);
 const NO_STORE = new Set(['init', 'version', 'verify-backup', ...PROFILE_ONLY]);
 
 export function exitCodeFor(error) {

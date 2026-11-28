@@ -1,0 +1,42 @@
+{
+  "lazy": {
+    "node": "v22.16.0",
+    "platform": "linux",
+    "summaryCache": "lazy",
+    "syntheticMessages": 500,
+    "syntheticTurns": 250,
+    "remoteModelCalls": 0,
+    "mode": "normal capture, incremental indexing, reopen, exact-key query; synthetic data",
+    "ingestMs": 6548,
+    "reopenMs": 275,
+    "exactQueries": {
+      "hits": 20,
+      "total": 20,
+      "meanMs": 8,
+      "p95Ms": 16
+    },
+    "peakSampledRssMiB": 84,
+    "bytes": 3079211,
+    "files": 2512
+  },
+  "disk": {
+    "node": "v22.16.0",
+    "platform": "linux",
+    "summaryCache": "disk",
+    "syntheticMessages": 500,
+    "syntheticTurns": 250,
+    "remoteModelCalls": 0,
+    "mode": "normal capture, incremental indexing, reopen, exact-key query; synthetic data",
+    "ingestMs": 7128,
+    "reopenMs": 229,
+    "exactQueries": {
+      "hits": 20,
+      "total": 20,
+      "meanMs": 7,
+      "p95Ms": 15
+    },
+    "peakSampledRssMiB": 85,
+    "bytes": 3256991,
+    "files": 3012
+  }
+}

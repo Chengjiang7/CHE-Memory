@@ -4,6 +4,11 @@ import { writeAtomic, readJSONIfExists, safeName, issue } from '../../../memory-
 
 export const END = '__END__';
 
+// Lite: independent native executor; LangGraph.js architecture is a design reference only.
+const requestedBackend = process.env.CHE_MEMORY_GRAPH_BACKEND ?? 'native';
+if (!['auto','native'].includes(requestedBackend)) throw new Error('CHE-Memory Lite supports only the native graph backend; use Pro for LangGraph');
+export const graphBackend = 'native';
+
 /**
  * Lightweight file-backed Checkpointer (LangGraph-compatible pattern) for resumable multi-step runs.
  * Stored under derived state directory; safe to delete without affecting ledger authority.
@@ -114,7 +119,14 @@ export class StateGraph {
       if (!handler) throw issue('ADMISSION_REJECTED', 'runtime.graph', `unknown node ${current}`);
 
       const started = performance.now();
-      const patch = await handler(state, { step, recursionLimit, tokenBudget, signal });
+      const checkpointProgress = async patch => {
+        state = { ...state, ...patch };
+        if (checkpointer && threadId) await checkpointer.save(threadId, {
+          graph: this.name, status: 'running', step, nextNode: current, state, trace,
+          updatedAt: new Date().toISOString(),
+        });
+      };
+      const patch = await handler(state, { step, recursionLimit, tokenBudget, signal, checkpointProgress });
       if (patch && typeof patch === 'object') state = { ...state, ...patch };
       step++;
 

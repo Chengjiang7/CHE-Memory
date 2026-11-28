@@ -14,7 +14,7 @@ export function endpointFor(value, operation, { local = false } = {}) {
 
 const RETRYABLE_HTTP = new Set([408, 425, 429, 500, 502, 503, 504]);
 
-export async function modelPost(url, payload, { keyEnv, timeoutMs = 20000, maxAttempts = 3 } = {}) {
+export async function modelPost(url, payload, { keyEnv, timeoutMs = 20000, maxAttempts = 3, signal }  = {}) {
   const key = keyEnv && process.env[keyEnv];
   if (keyEnv && !key) throw issue('MODEL_KEY_MISSING', 'model.request', `environment variable ${keyEnv} is empty`);
 
@@ -22,7 +22,7 @@ export async function modelPost(url, payload, { keyEnv, timeoutMs = 20000, maxAt
     const response = await fetch(url, {
       method: 'POST',
       redirect: 'error',
-      signal: AbortSignal.timeout(Math.max(1, Math.ceil(timeoutMs))),
+      signal: signal?AbortSignal.any([signal,AbortSignal.timeout(Math.max(1,Math.ceil(timeoutMs)))]):AbortSignal.timeout(Math.max(1, Math.ceil(timeoutMs))),
       headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
       body: JSON.stringify(payload),
     });

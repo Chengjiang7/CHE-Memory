@@ -1,8 +1,8 @@
 {
-  "name": "che-memory",
-  "version": "2.7.1",
-  "description": "Zero-dependency local Agentic Memory plugin for Node.js 22+ with pure-file ledger storage (M01-M07).",
-  "license": "MIT",
+  "name": "che-memory-lite",
+  "version": "1.0.0",
+  "description": "CHE-Memory Lite 1.0: local file-backed Agentic Memory, native execution and optional Ajv",
+  "private": true,
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -20,18 +20,30 @@
     "LICENSE",
     "README.md",
     "che-memory.cmd",
+    "run-benchmark.cmd",
     "docs",
     "examples",
     "schemas",
+    "bench",
     "packages/memory-standalone",
     "packages/memory-filestore/src",
     "packages/memory-filestore/test",
-    "packages/memory-host"
+    "packages/memory-host",
+    "PLUGIN-README.md",
+    "bench22_adapter",
+    "TECHNICAL_ATTRIBUTIONS.md",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
     "cli": "node packages/memory-standalone/bin/che-memory.mjs",
+    "bench": "node bench/run.mjs",
     "test:core": "node --test packages/memory-filestore/test/*.test.mjs",
     "test:standalone": "node --test packages/memory-standalone/test/*.test.mjs",
-    "test": "npm run test:core && npm run test:standalone"
-  }
+    "test": "npm run test:core && npm run test:standalone",
+    "test:python": "python -m unittest discover -s bench22_adapter -p 'test_*.py'"
+  },
+  "optionalDependencies": {
+    "ajv": "8.20.0"
+  },
+  "license": "MIT"
 }

@@ -1,3 +1,6 @@
+import {previewRuleCandidates} from './cognition/structured-r4.mjs';
+import {SummaryStore} from './cognition/summary-store.mjs';
+import {memoryTypes,validateTypeCandidate} from './cognition/memory-types.mjs';
 import { readFile } from 'node:fs/promises';
 import { refKey } from '../../memory-filestore/src/storage/ledger.mjs';
 import { issue, safeName } from '../../memory-filestore/src/storage/fsio.mjs';
@@ -5,17 +8,23 @@ import { sourceKey } from '../../memory-filestore/src/storage/state.mjs';
 import { codepointSelector, segmentDiscourse } from '../../memory-filestore/src/semantics/discourse.mjs';
 import { termFrequencies } from '../../memory-filestore/src/index/tokenizer.mjs';
 import { authorityFor, loadProfile } from './profile.mjs';
-import { endpointFor, modelPost } from './model.mjs';
+import { MemoryRuntime } from './runtime/runtime.mjs';
+import { modelRouter } from './runtime/router.mjs';
 
-const contract = JSON.parse(await readFile(new URL('../prompts/extract-v1.json', import.meta.url), 'utf8'));
+const contract = JSON.parse(await readFile(new URL('../prompts/extract-v4.json', import.meta.url), 'utf8'));
 const KINDS = new Set(['observation', 'preference', 'inference']);
 const OPS = new Set(['insert', 'update', 'delete']);
 const ACTIONS = new Set(['retain', 'replace', 'promote', 'dismiss']);
 const configured = (profile, scopeId) =>
-  profile.principal.admin === true && profile.memoryAgent?.enabled === true &&
+  profile.principal.admin === true && profile.principal.readOnly !== true && profile.memoryAgent?.enabled === true &&
   profile.grants.some(grant => grant.scopeId === scopeId && grant.memoryAgent === true);
 const topicKey = topic => topic.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const explicitPreference = /^(?:(?:一般|平时|长期|一直|通常|最)*我(?:一般|平时|长期|通常|一直|最|现在|如今|目前)*(?:喜欢|更喜欢|更偏好|偏好|倾向|习惯|更愿意|不喜欢|讨厌)|i\s+(?:(?:really|generally|usually|always)\s+)?(?:prefer|like|love|dislike|hate|tend\s+to)\b)/iu;
+// R6: a narrow auto-admission rule for direct, durable instructions. Unclear cases remain reviewable.
+const DURABLE_DIRECTIVES=new Set(['standing_instruction','constraint']);
+const durableCue=/(以后|今后|从今|长期|一直|始终|每次|任何时候|一律|不得|不允许|必须|禁止|规则|规范|always|from now on|going forward|must|never|every time)/iu;
+const temporaryCue=/(今天|今晚|这次|本轮|暂时|先不要|仅此一次|for now|this time|today|tonight|temporarily)/iu;
+const attributedCue=/(?:他|她|他们|别人|朋友|同事|老师|作者)(?:说|要求|规定|表示|让我)|\b(?:he|she|they|someone|my friend)\s+(?:said|asked|requires?|told)\b/iu;
 const predicates = { observation: 'memory_observation', preference: 'memory_preference', inference: 'memory_impression' };
 
 function chunksFor(binding, body) {
@@ -61,14 +70,16 @@ const normQuote = text => text.normalize('NFKC').trim().replace(/[。！？.!?�
 /**
  * M03 Memory Encoding (LangMem Insert/Update/Delete + Honcho Observer-Observed + ZeroMem verbatim grounding).
  */
-function evidenceCandidates(content, binding, sourceRecord, chunk) {
+function evidenceCandidates(content, binding, sourceRecord, chunk, types=memoryTypes()) {
   const shell = parseModelJSON(content);
   if (!Array.isArray(shell?.candidates) || shell.candidates.length > 8)
     throw issue('MODEL_OUTPUT_INVALID', 'agent.extract', 'expected a candidates array with up to 8 items');
   const units = segmentDiscourse(sourceRecord, chunk.text, binding).units;
   const chars = Array.from(chunk.text);
   const candidates = shell.candidates.flatMap((candidate, index) => {
-    const { kind, topic, claim, quote, op = 'insert', observer, observed } = candidate ?? {};
+    const type=validateTypeCandidate(types,candidate);
+    const {kind:memoryType, topic, claim, quote, op = 'insert', observer, observed } = candidate ?? {};
+    const kind=type.base;
     const normalizedOp = OPS.has(op) ? op : 'insert';
     if (!KINDS.has(kind) ||
         typeof topic !== 'string' || topic.length > 120 || !topicKey(topic) ||
@@ -97,14 +108,20 @@ function evidenceCandidates(content, binding, sourceRecord, chunk) {
     }
     const speakerId = binding.identity?.speakerId ?? sourceRecord.payload.speakerId ?? 'unknown';
     const direct = matching.length > 0 && matching.every(hit => hit.speakerId === speakerId && hit.utteranceAct === 'assert' && !hit.reportedHolderId);
+    const durableDirective=DURABLE_DIRECTIVES.has(memoryType);
+    const directDurable=durableDirective && speakerId===binding.subjectId && units.some(hit=>{
+      const {start:a,end:b}=hit.sourceRef.selector.coordinates;
+      return a===start&&b===end&&hit.speakerId===speakerId&&!hit.reportedHolderId&&['assert','request','correct'].includes(hit.utteranceAct);
+    }) && matching.every(hit=>hit.speakerId===speakerId&&!hit.reportedHolderId) && durableCue.test(qTrim) && !temporaryCue.test(qTrim) && !attributedCue.test(qTrim) && !/[「“"」”]/u.test(qTrim);
     // Delete operations always require explicit review; insert/update follow auto rules
-    const auto = normalizedOp !== 'delete' && (kind === 'inference' || (direct && (kind === 'observation' ||
-      (speakerId === binding.subjectId && explicitPreference.test(qTrim)))));
+    const auto = !type.identityFields && type.admission!=='review' && (!type.fields||Object.keys(type.fields).length===0||Object.values(candidate.fields??{}).every(v=>typeof v==='string'&&qTrim.includes(v))) && normalizedOp !== 'delete' && (durableDirective ? directDurable : (kind === 'inference' || (direct && (kind === 'observation' ||
+      (speakerId === binding.subjectId && explicitPreference.test(qTrim))))));
     const alignedClaim = (kind === 'inference' || normalizedOp === 'delete') ? claim.trim() : chars.slice(start, end).join('').trim();
     return [{
       candidateId: `${chunk.jobId}:${index}`,
       op: normalizedOp,
       kind,
+      ...(memoryType!==kind?{memoryType,fields:candidate.fields??{},...(type.identityFields?{slotIdentity:type.identityFields.map(k=>[k,candidate.fields[k]])}:{})}:{}),
       topic: topic.trim(),
       claim: alignedClaim,
       speakerId,
@@ -126,6 +143,7 @@ function recordFor(candidate, scope, version, id, promote = false) {
     topic: { kind: 'literal', value: candidate.topic },
     claim: { kind: 'literal', value: candidate.claim },
     ...(candidate.observer ? { observer: { kind: 'literal', value: candidate.observer } } : {}),
+    ...(candidate.memoryType?{memory_type:{kind:'literal',value:candidate.memoryType},memory_fields:{kind:'literal',value:JSON.stringify(candidate.fields??{})}}:{}),
     ...(candidate.observed ? { observed: { kind: 'literal', value: candidate.observed } } : {}),
   };
   return { ref: { id, version }, subjectId: scope.subjectId, scope,
@@ -138,7 +156,7 @@ function recordFor(candidate, scope, version, id, promote = false) {
 }
 
 const groupId = (candidate, scope) => 'memory-' + safeName(JSON.stringify([
-  scope.subjectId, scope.memoryScopeId, candidate.kind, candidate.speakerId, topicKey(candidate.topic),
+  scope.subjectId, scope.memoryScopeId, candidate.memoryType??candidate.kind, candidate.speakerId, candidate.slotIdentity?JSON.stringify(candidate.slotIdentity):topicKey(candidate.topic),
 ])).slice(0, 40);
 
 function buildDraft(recordChanges, execution, id, expectedVersions, purpose, authorityRef = '') {
@@ -161,7 +179,7 @@ function existingMemoriesSummary(state, subjectId, scopeId, queryText = '', topK
         const dTerms = termFrequencies(`${args.topic.value} ${args.claim.value}`).tf;
         for (const t of qTerms) if (dTerms.has(t)) score++;
       }
-      list.push({ topic: args.topic.value, claim: args.claim.value, modality: rec.payload.modality, _score: score });
+      list.push({ topic: args.topic.value, claim: args.claim.value, modality: rec.payload.modality,...(args.memory_type?.value?{memoryType:args.memory_type.value,fields:args.memory_fields?.value}:{}), _score: score });
     }
   }
   const ranked = qTerms.size
@@ -171,7 +189,10 @@ function existingMemoriesSummary(state, subjectId, scopeId, queryText = '', topK
 }
 
 export class MemoryAgent {
-  constructor(store, profile, auth) {
+  constructor(store, profile, auth, runtime = new MemoryRuntime(),onModelUsage) {
+    this.onModelUsage=onModelUsage;
+    this.runtime = runtime;
+    this.summaryStore=new SummaryStore(profile.dataRootAbs,{mode:profile.summaryCache??'disk'});
     this.store = store;
     this.profile = profile;
     this.auth = auth;
@@ -232,26 +253,47 @@ export class MemoryAgent {
         this.store.validateScope(execution.authorizedScope, execution, 'agent.dispatch');
         this.store.assertWritable('agent.dispatch');
         if (!this.store.state.bodies.has(refKey(ref))) break;
-        const endpoint = endpointFor(config.endpoint, 'chat/completions');
+        const generate=modelRouter(profile,this.store,this.auth,this.onModelUsage)('memoryAgent',[scopeId]);
+        if(!generate)return {status:'disabled',completed};
         const existing = existingMemoriesSummary(this.store.state, profile.subjectId, scopeId, chunk.text, 12);
+        const types=memoryTypes(profile.memoryTypes??{});
         const userPayload = existing.length ? { passage: chunk.text, existing_memories: existing } : { passage: chunk.text };
+        userPayload.memory_types=types;
+        userPayload.source_context={speaker_id:binding.identity?.speakerId??sourceRecord.payload.speakerId??'unknown',subject_id:profile.subjectId};
+        const extractPrompt=this.runtime.contract('che.memory.extract/v4').instructions??contract.system;
+        const validateExtract=r=>{const content=r.choices?.[0]?.message?.content;this.runtime.validate('che.memory.extract/v4','output',parseModelJSON(content));return evidenceCandidates(content,binding,sourceRecord,chunk,types);};
+        const checkpointKey=JSON.stringify([chunk.jobId,profile.grantRef,execution.authorizedScope.policyVersion,userPayload]);
         let candidates;
         try {
-          const response = await modelPost(endpoint, {
-            model: config.model,
-            messages: [{ role: 'system', content: contract.system }, { role: 'user', content: JSON.stringify(userPayload) }],
-            temperature: 0, max_tokens: 1400, response_format: { type: 'json_object' },
-          }, { keyEnv: config.apiKeyEnv, timeoutMs: config.timeoutMs });
-          candidates = evidenceCandidates(response.choices?.[0]?.message?.content, binding, sourceRecord, chunk);
+          this.runtime.validate('che.memory.extract/v4','input',userPayload);
+          const meter = this.runtime.budget('che.memory.extract/v4');
+          const response = await meter.call({
+            model: config.models?.[this.runtime.contract('che.memory.extract/v4').modelTier]??config.model,
+            checkpointKey:checkpointKey+':extract',validateResponse:validateExtract,
+            messages: [{ role: 'system', content: extractPrompt }, { role: 'user', content: JSON.stringify(userPayload) }],
+            temperature: 0, response_format: { type: 'json_object' },
+          }, generate);
+          candidates = validateExtract(response);
+          if(config.audit===true && candidates.length){
+            const auditProfile=await this.currentProfile();
+            if(!configured(auditProfile,scopeId)||JSON.stringify(auditProfile.memoryAgent)!==JSON.stringify(config))return {status:'configuration_changed',completed};
+            const chars=Array.from(chunk.text);
+            const auditInput={passage:chunk.text,source_context:userPayload.source_context,candidates:candidates.map((c,i)=>({id:i+1,kind:c.memoryType??c.kind,topic:c.topic,claim:c.claim,quote:chars.slice(c.evidence.selector.coordinates.start-chunk.start,c.evidence.selector.coordinates.end-chunk.start).join(''),op:c.op,observer:c.observer,observed:c.observed}))};
+            const audited=await this.runtime.structured('che.memory.audit/v2',auditInput,generate,{metadata:{checkpointKey:checkpointKey+':audit'},validate(value){if(value.decisions.length!==candidates.length||new Set(value.decisions.map(d=>d.id)).size!==candidates.length||value.decisions.some(d=>d.id<1||d.id>candidates.length))throw issue('MODEL_OUTPUT_INVALID','agent.audit','audit must cover each candidate');return value;}});
+            const decisions=new Map(audited.decisions.map(d=>[d.id,d.action]));
+            if(decisions.size!==candidates.length||audited.decisions.length!==candidates.length||candidates.some((_,i)=>!decisions.has(i+1)))throw issue('MODEL_OUTPUT_INVALID','agent.audit','audit must cover each candidate exactly once');
+            candidates=candidates.flatMap((c,i)=>decisions.get(i+1)==='drop'?[]:[{...c,auto:c.auto&&decisions.get(i+1)==='pass',audit:decisions.get(i+1)}]);
+          }
         } catch (error) {
-          return { status: 'retryable', completed, source: ref, error: error.code ?? error.name };
+          return { status: 'retryable', completed, source: ref, error: error.code ?? error.name, ...(profile.ruleFallback===true?{ruleCandidates:previewRuleCandidates(chunk.text,binding).map(c=>({...c,evidence:{...c.evidence,start:c.evidence.start+chunk.start,end:c.evidence.end+chunk.start}}))}:{}) };
         }
         const current = await this.currentProfile();
-        if (!configured(current, scopeId) || JSON.stringify(current.memoryAgent) !== JSON.stringify(config))
+        if (!configured(current, scopeId) || JSON.stringify(current.memoryAgent) !== JSON.stringify(config)||JSON.stringify(current.memoryTypes??{})!==JSON.stringify(profile.memoryTypes??{}))
           return { status: 'configuration_changed', completed };
         const commitContext = authorityFor(current, this.auth.trust).context(this.store, { scopeId });
         const result = await this.store.enqueue(() => this.accept(candidates, binding, chunk, commitContext));
         if (result.status === 'source_changed') continue;
+        for(const c of candidates)if(c.ref&&c.status!=='awaiting_review')try{await this.summaryStore.save(c.ref,c.claim);}catch{ /* derived summary can be rebuilt; ledger commit is authoritative */ }
         completed++;
       }
     }
@@ -298,7 +340,7 @@ export class MemoryAgent {
     const { sourceId, sourceVersion, mediaType } = binding.source;
     return this.store.commitAgentResult(draft, { agentResult: {
       jobId: chunk.jobId, subjectId: scope.subjectId, scopeId: scope.memoryScopeId,
-      source: { sourceId, sourceVersion, mediaType }, sourceRecord: binding.result.ref, contractVersion: contract.version,
+      source: { sourceId, sourceVersion, mediaType }, sourceRecord: binding.result.ref, contractVersion: 'che.memory.extract/v4',
       candidates: candidates.map(({ auto, ...candidate }) => candidate),
     } }, execution);
   }

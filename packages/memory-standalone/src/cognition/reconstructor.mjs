@@ -21,7 +21,7 @@ function formatProvenance(sources = []) {
       const turnPart = Number.isInteger(source.turn) ? `第${source.turn}轮` : (source.sourceId ? source.sourceId.slice(0, 24) : '来源');
       const timePart = source.time ? ` ${source.time}` : '';
       const rolePart = source.role ? ` ${source.role === 'user' ? '用户' : source.role === 'assistant' ? '助手' : source.role}` : '';
-      return `${turnPart}${timePart}${rolePart}`.trim();
+      return `${turnPart}${timePart}${rolePart}${source.sourceAvailability==='original_history_cleaned'?'（原始历史已清理）':''}`.trim();
     })
     .filter(Boolean)
     .join('；');
@@ -34,6 +34,8 @@ function formatConditions(entry) {
     entry.valid?.start || entry.valid?.end ? '有效期=' + JSON.stringify(entry.valid) : '',
     entry.status?.length ? '状态=' + entry.status.join(',') : '',
     entry.dates?.length ? '关联日期=' + entry.dates.join(',') : '',
+    entry.signals?.length ? '规则候选（非权威）=' + entry.signals.map(x=>x.slot?`${x.slot.subject}/${x.slot.attribute??'待归一'}=${x.slot.value}(${x.slot.chainRole??x.slot.status})`:`${x.event?.day??x.event?.expression??''}(${x.event?.role??''})`).join('；').slice(0,300) : '',
+    entry.reasoning?.kind&&entry.reasoning.kind!=='direct' ? '推理性质='+(entry.reasoning.kind==='deduction'?'演绎推断':'归纳推断')+'；历史依据='+String(entry.reasoning.priorRefs?.length??0) : '',
   ].filter(Boolean).join('；');
 }
 
@@ -46,7 +48,7 @@ function formatConditions(entry) {
  * - L1: Balanced structured memory cards with provenance & conditions (default)
  * - L2: Full verbatim historical passages & reasoning evidence
  */
-export function reconstructMemory(entries, { level = 'L1', maxBytes = 24000 } = {}) {
+export function reconstructMemory(entries, { level = 'L1', maxBytes = 24000, skipDelivery } = {}) {
   const normalizedLevel = LEVEL_LIMITS[level] ? level : 'L1';
   const perEntryCap = LEVEL_LIMITS[normalizedLevel];
   const snippets = [];
@@ -62,15 +64,15 @@ export function reconstructMemory(entries, { level = 'L1', maxBytes = 24000 } = 
     : entries;
 
   for (const entry of ordered) {
-    const label = KIND_LABELS[entry.kind] ?? entry.kind;
+    const label = entry.semantic ? 'AI 语义摘要（非原话）' : (entry.precomputed||entry.focused)?'摘录（非完整原话）': (KIND_LABELS[entry.kind] ?? entry.kind);
     const provenance = formatProvenance(entry.sources);
     const conditions = normalizedLevel === 'L0' ? '' : formatConditions(entry);
     const header = `[${label}${provenance ? ' | ' + provenance : ''}${conditions ? '；' + conditions : ''}] `;
     const headerCost = textCost(header);
     const remaining = maxBytes - usedBytes;
-    if (remaining <= headerCost + 16) break;
+    if (remaining <= headerCost + 19) continue;
 
-    const bodyBudget = Math.min(perEntryCap, remaining - headerCost);
+    const bodyBudget = Math.min(perEntryCap, remaining - headerCost - 5);
     const bodyText = normalizedLevel === 'L0'
       ? String(entry.text ?? '').replace(/\s+/g, ' ').trim()
       : String(entry.text ?? '').trim();
@@ -78,6 +80,7 @@ export function reconstructMemory(entries, { level = 'L1', maxBytes = 24000 } = 
     if (!fitted.text) continue;
 
     const line = header + fitted.text + (fitted.text.length < bodyText.length ? '…' : '');
+    if (skipDelivery?.(entry,line)) continue;
     snippets.push(line);
     usedEntries.push({ ...entry, renderedLevel: normalizedLevel, renderedText: fitted.text });
     usedBytes += textCost(line) + 2;
@@ -88,6 +91,38 @@ export function reconstructMemory(entries, { level = 'L1', maxBytes = 24000 } = 
     snippets,
     entries: usedEntries,
     bytes: usedBytes,
-    truncated: usedEntries.length < ordered.length,
+    truncated: usedEntries.length < ordered.length || usedEntries.some(e=>e.incomplete||e.renderedText!==String(e.text??'').trim()),
   };
+}
+
+// L2 opens original evidence through the authorized MemoryPort, rather than extending an excerpt.
+export async function expandMemorySources(entries,{openSource,adjacentSources,maxBytes=24000}={}) {
+  if(typeof openSource!=='function')return entries;
+  const out=[], seen=new Set(); let remaining=maxBytes;
+  for(const entry of entries) {
+    out.push(entry);
+    for(const source of entry.sources??[]) {
+      const key=JSON.stringify([source.scopeId,source.sourceId,source.sourceVersion]);
+      if(seen.has(key)||remaining<64||!source.sourceId||!source.sourceVersion)continue;
+      seen.add(key);
+      const opened=await openSource(source);
+      if(!opened?.text)continue;
+      const fitted=fitText(opened.text,Math.min(remaining,4000));
+      remaining-=fitted.cost;
+      if(entry.kind==='raw' && entry.role!=='long_text_chunk' && entry.sources.length===1 && out.at(-1)===entry)out[out.length-1]={...entry,text:fitted.text,opened:true,incomplete:opened.incomplete||fitted.text!==opened.text};
+      else out.push({kind:'raw',text:fitted.text,sources:[source],opened:true,incomplete:opened.incomplete||fitted.text!==opened.text});
+    }
+  }
+  // Direct evidence first; add bounded neighboring turns only after the cited evidence.
+  if (adjacentSources) for(const entry of entries) for(const source of entry.sources??[]) {
+    for(const neighbor of adjacentSources(source)) {
+      const key=JSON.stringify([neighbor.scopeId,neighbor.sourceId,neighbor.sourceVersion]);
+      if(seen.has(key)||remaining<64)continue;seen.add(key);
+      const opened=await openSource(neighbor);
+      if(!opened?.text)continue;
+      const fitted=fitText(opened.text,Math.min(remaining,4000));remaining-=fitted.cost;
+      out.push({kind:'raw',role:'adjacent_context',text:fitted.text,sources:[neighbor],opened:true,incomplete:opened.incomplete||fitted.text!==opened.text});
+    }
+  }
+  return out;
 }

@@ -64,7 +64,28 @@ export function snapshotFor(store, plan) {
     inputs.set(key, { record: structuredClone(state.records.get(key) ?? state.relations.get(key)),
       body: state.bodies.get(key), binding: structuredClone(bindings.get(key)) });
   }
+  const extraReads = new Map();
+  const accessible = [...bindings.values()].filter(b=>!b.deletedBy&&!state.deletedIds.has(b.result.ref.id)&&b.recordedCommit<=plan.inputCut.throughSequence&&state.bodies.has(refKey(b.result.ref))&&state.recordVersions.get(b.result.ref.id)?.at(-1)===b.result.ref.version);
   return Object.freeze({
+    searchHistory(query, limit=6) {
+      const terms=[...termFrequencies(String(query)).tf.keys()];
+      if(!terms.length)return [];
+      const scored=accessible.map(b=>{const ref=b.result.ref,body=state.bodies.get(refKey(ref));if(!body)return null;
+        const text=body.toString('utf8'),tf=termFrequencies(text).tf;return {b,ref,text,score:terms.filter(t=>tf.has(t)).length};}).filter(x=>x?.score>0).sort((a,b)=>b.score-a.score).slice(0,Math.min(8,Math.max(1,limit)));
+      return scored.map(({b,ref,text})=>{extraReads.set(refKey(ref),ref);return {recordRef:ref,sourceRef:structuredClone(b.source),speaker:b.identity?.speakerId??'unknown',time:b.occurredAt,text:text.slice(0,2400)};});
+    },
+    openHistory(source){
+      const b=accessible.find(b=>b.source.sourceId===source?.sourceId&&b.source.sourceVersion===source?.sourceVersion);
+      if(!b)return undefined;
+      const ref=b.result.ref,body=state.bodies.get(refKey(ref));if(!body)return undefined;
+      extraReads.set(refKey(ref),ref);return {recordRef:ref,sourceRef:structuredClone(b.source),speaker:b.identity?.speakerId??'unknown',time:b.occurredAt,text:body.toString('utf8').slice(0,2400)};
+    },
+    trackSource(source){
+      const b=accessible.find(b=>b.source.sourceId===source.sourceId&&b.source.sourceVersion===source.sourceVersion);
+      if(b)extraReads.set(refKey(b.result.ref),b.result.ref);
+      return Boolean(b);
+    },
+    additionalReadVersions:()=>[...extraReads.values()],
     record: ref => inputs.get(refKey(ref))?.record,
     body: ref => {
       const bytes = inputs.get(refKey(ref))?.body;

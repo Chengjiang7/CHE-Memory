@@ -60,5 +60,16 @@
 ## v2.4 新增命令
 
 - `retrieve --profile <profile.json> --question <文本> [--level L0|L1|L2] [--flush-pending] [--raw-only]`：按快路径/四路 RRF 融合执行检索并按 L0/L1/L2 渐进展开。
-- `impressions list|query|upsert|history|rebuild --profile <profile.json>`：管理多视角 `peer_card`、专题 `mental_model` 与只读保护 `self_block`（基于追加式事件日志，支持无损快照重建与演进历史查询）。
+- `impressions list|query|upsert|history|rebuild|import-legacy --profile <profile.json>`：管理多视角 `peer_card`、专题 `mental_model` 与只读保护 `self_block`（统一由 Ledger 持久化、授权、版本校验；旧事件日志可显式导入）。
 - `queue pending|drain --profile <profile.json> [--limit N]`：查看或排空持久化后台任务队列。
+
+- `maintain --profile <profile.json> --deep`：运行一批深度 Dreaming（需配置记忆整理模型）。
+- `retrieve --profile <profile.json> --question <文本> --level L2`：通过授权 open 展开原始证据，按预算追加同会话邻近历史。
+
+## R2 新增独立命令
+
+参见 [Lite 1.0 交付说明](../../../docs/LITE-1.0.md)。支持 retrieval-config/scope、reconstruction-config/scope、dreaming-config/scope；agent-config 增加 --audit / --no-audit；dreaming-config 增加 --deep-rounds 1..6；retrieve 增加 --semantic / --no-semantic、--max-rounds、--thread-id、--auto-fast-path；queue worker 在单写者会话内持续执行后台任务，Ctrl+C 停止。
+
+## Lite 1.0 默认行为
+
+`retrieve` 默认启用快路径和单轮搜索。`--deep` 默认两轮，`--no-auto-fast-path` 关闭快路径，`--max-rounds` 可覆盖轮数。`summaryCache: lazy` 为 Profile 默认；`disk` 启用磁盘预生成摘要。

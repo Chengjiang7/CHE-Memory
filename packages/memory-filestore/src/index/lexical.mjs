@@ -35,14 +35,17 @@ export class LexicalIndex {
   }
   partition(key) {
     let p = this.partitions.get(key);
-    if (!p) { p = { N: 0, totalLen: 0, docs: new Map(), df: new Map() }; this.partitions.set(key, p); }
+    if (!p) { p = { N: 0, totalLen: 0, docs: new Map(), df: new Map(), postings: new Map() }; this.partitions.set(key, p); }
     return p;
   }
   addDoc(key, partitionKey, tf, length) {
     this.removeDoc(key);
     const p = this.partition(partitionKey);
     p.docs.set(key, { len: length, tf }); p.N++; p.totalLen += length;
-    for (const term of tf.keys()) p.df.set(term, (p.df.get(term) ?? 0) + 1);
+    for (const term of tf.keys()) {
+      p.df.set(term, (p.df.get(term) ?? 0) + 1);
+      let posting=p.postings.get(term);if(!posting){posting=new Set();p.postings.set(term,posting);}posting.add(key);
+    }
     this.docPartition.set(key, partitionKey); this.dirty.add(partitionKey);
   }
   removeDoc(key) {
@@ -50,7 +53,7 @@ export class LexicalIndex {
     if (partitionKey === undefined) return false;
     const p = this.partitions.get(partitionKey); const doc = p.docs.get(key);
     p.docs.delete(key); p.N--; p.totalLen -= doc.len;
-    for (const term of doc.tf.keys()) { const n = p.df.get(term) - 1; if (n > 0) p.df.set(term, n); else p.df.delete(term); }
+    for (const term of doc.tf.keys()) { const n = p.df.get(term) - 1; if (n > 0) p.df.set(term, n); else p.df.delete(term); const posting=p.postings.get(term);posting?.delete(key);if(posting?.size===0)p.postings.delete(term); }
     this.docPartition.delete(key); this.dirty.add(partitionKey);
     return true;
   }
@@ -111,9 +114,17 @@ export class LexicalIndex {
     partitions: for (const partitionKey of partitionKeys) {
       const p = this.partitions.get(partitionKey);
       if (!p) continue;
-      for (const [key, doc] of p.docs) {
+      // R6: inverted posting lists restrict the BM25 candidate scan. Same tokenizer,
+      // partition-local statistics, eligibility filter and ranking as R5. No on-disk migration.
+      const matching=new Set();
+      for(const term of (query.strong.size?query.strong:query.terms))for(const key of p.postings.get(term)??[]){
+        if(!within())break partitions;
+        matching.add(key);
+      }
+      for (const key of matching) {
         if (!within()) break partitions;
         if (!eligible(key)) continue;
+        const doc=p.docs.get(key);
         const s = this.scoreDoc(p, doc, query);
         if (s.score > 0 && s.matchedStrong >= Math.min(minStrong, query.strong.size || 1) && (query.strong.size ? s.matchedStrong > 0 : true))
           hits.push({ refKey: key, partitionKey, ...s });

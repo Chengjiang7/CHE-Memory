@@ -36,7 +36,7 @@ export function defaultProfile({ instanceId = 'memory', subjectId = 'self', scop
     grants: [{ scopeId, purposes: ['read'] }], computeDestinations: [], publishAudiences: [],
     source: { sourceSystem: 'local-cli', sourceNamespaceId: `ns-${randomUUID()}`, sourcePartitionId: 'default' },
     sourceProviders: [{ sourceSystem: 'local-files', type: 'directory', root: './sources' }],
-    processors: [], index: { auto: true }, strictPredicates: false, lockWaitMs: 5000, createdAt: new Date().toISOString(),
+    processors: [], index: { auto: true }, summaryCache: 'lazy', strictPredicates: false, lockWaitMs: 5000, createdAt: new Date().toISOString(),
   };
 }
 

@@ -1,6 +1,5 @@
+bench/local-secret.json
+runs/
+__pycache__/
+
 node_modules/
-.env
-*.key
-*.log
-data/
-policy-anchor/

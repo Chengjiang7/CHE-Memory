@@ -8,6 +8,7 @@ import { analyzeExpression, evaluatePremise } from '../semantics/expression.mjs'
 import { authorizedScopes, assertPurpose, makeReadView } from './read-view.mjs';
 import { codepointSelector } from '../semantics/discourse.mjs';
 import { fitText, textCost } from './budget.mjs';
+import { graphRetrieve, visibleEndpoints } from './graph-retrieval.mjs';
 import { buildReadBasis } from './read-basis.mjs';
 
 const digest = text => createHash('sha256').update(text).digest('hex');
@@ -108,10 +109,15 @@ export function evaluateRecall(store, need, execution, { vectors = [], vectorSta
       [...(v.value.payload.displayNames ?? []), v.value.payload.stableEntityId].some(n => n && n.length >= 2 && clueText.includes(n.toLocaleLowerCase())))
       .map(v => refKey(v.ref));
     const linked = [];
-    relations: for (const key of entityKeys) for (const rel of read.relationsOf(byKey.get(key).ref.id)) {
-      if (!within()) break relations;
-      for (const x of Object.values(rel.roles ?? {}).flatMap(y => Array.isArray(y) ? y : [y]))
-        if (x && typeof x === 'object' && x.id !== byKey.get(key).ref.id) for (const v of read.versionsOf(x.id)) if (byKey.has(refKey(v.ref))) linked.push(refKey(v.ref));
+    // R6: relational requests expand through the single budgeted graph path below.
+    // Legacy mixed retrieval may use one-hop hints, but cannot cross an invisible endpoint.
+    if(need.intent!=='relational'){
+      let hintVisits=0;
+      relations: for (const key of entityKeys) for (const rel of read.relationsOf(byKey.get(key).ref.id)) {
+        if (!within() || hintVisits++ >= need.budget.graphVisits) break relations;
+        const endpoints=visibleEndpoints(rel,byKey);
+        if(endpoints.includes(key))linked.push(...endpoints.filter(k=>k!==key));
+      }
     }
     if (entityKeys.length) methods.push('structured_entity_index');
     // 2c) lexical BM25 over authorized partitions only
@@ -152,6 +158,13 @@ export function evaluateRecall(store, need, execution, { vectors = [], vectorSta
     lists.push(premiseResults.map(r => r.key));
     methods.push('premise_structural_match');
   }
+  // R6: bounded graph activation seeded by existing recall channels. Only relational needs,
+  // preserving exact/structured/absence semantics and the zero-graph raw-only path.
+  const initialFused=rrf(lists);
+  const graph=need.intent==='relational'&&!structuredOnly&&need.budget.graphVisits>0
+    ?graphRetrieve({seeds:[...initialFused].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(x=>x[0]),byKey,read,maxVisits:need.budget.graphVisits,within})
+    :{keys:[],paths:new Map(),visits:0,pruned:false};
+  if(graph.keys.length){lists.push(graph.keys);methods.push('weighted_graph_activation_r6');}
   const fused = rrf(lists);
   const now = Date.now();
   const scored = [...fused].map(([key, score]) => {
@@ -221,20 +234,35 @@ export function evaluateRecall(store, need, execution, { vectors = [], vectorSta
     const role = verdict === 'contradicts' ? 'counterevidence' : verdict === 'reported_other' || verdict === 'hypothetical' ? 'context'
       : need.intent === 'relational' && eventLike ? 'timeline' : 'answer';
     const extra = verdict === 'reported_other' ? ['reported_by_other_holder_not_subject_assertion'] : verdict === 'hypothetical' ? ['non_actual_modality_or_world'] : [];
+    if(graph.paths.has(key))extra.push('graph_related_candidate_not_proof');
     if (!push(fragmentOf(v, role, extra))) break;
     answers.push(v);
   }
   if (scored.length > answers.length && answers.length >= maxCandidates) truncated = true;
 
   // 5) bounded graph / evidence closure
-  let visits = 0, pruned = false;
+  let visits = graph.visits, pruned = graph.pruned;
   const seen = new Set(fragments.map(f => f.fragmentId));
   const conflicts = new Map();
+  // Deliver traversed relation paths as ordinary, separately budgeted context fragments.
+  // They do not become proofBranchRefs (which represent independent evidence derivation).
+  for(const v of answers){
+    const path=graph.paths.get(refKey(v.ref));if(!path)continue;
+    for(const rel of path.relations){
+      const key=refKey(rel.ref);if(seen.has(key))continue;
+      if(!within()){pruned=true;break;}
+      const text=relDisplay(rel);
+      if(!push({fragmentId:key,memoryRef:rel.ref,scopeId:rel.scope.memoryScopeId,role:'context',content:{kind:'text',text},representation:'summary',renderedHash:digest(text),sourceRefs:rel.evidenceRefs??[],world:'reported',valid:rel.valid,limitations:['graph_path_not_proof',...(rel.status==='disputed'?['disputed_relation']:[])],proofBranchRefs:[],estimatedTokens:textCost(text)})){pruned=true;break;}
+      relationRead.set(key,rel);seen.add(key);
+    }
+  }
   for (const v of answers) {
     if (!within()) break;
     for (const rel of read.relationsOf(v.ref.id)) {
+      if (relationRead.has(refKey(rel.ref))) continue;
       if (!within() || visits >= need.budget.graphVisits) { pruned = true; break; }
       visits++;
+      if(need.intent==='relational'&&!visibleEndpoints(rel,byKey).length)continue;
       relationRead.set(refKey(rel.ref), rel);
       const roleFor = rel.predicate === 'contradicts' ? 'counterevidence' : ['supports', 'derived_from', 'decided'].includes(rel.predicate) ? 'support' : 'context';
       if (rel.predicate === 'contradicts') for (const x of Object.values(rel.roles).flatMap(y => Array.isArray(y) ? y : [y])) if (x?.id) conflicts.set(`${x.id}@${x.version}`, x);
@@ -248,7 +276,7 @@ export function evaluateRecall(store, need, execution, { vectors = [], vectorSta
           if (!push(fragmentOf(other, role))) break;
         }
       }
-      if (need.intent === 'relational') {
+      if (need.intent === 'relational'&&!seen.has(refKey(rel.ref))) {
         const text = relDisplay(rel);
         push({ fragmentId: refKey(rel.ref), memoryRef: rel.ref, scopeId: rel.scope.memoryScopeId, role: 'context', content: { kind: 'text', text },
           representation: 'summary', renderedHash: digest(text), sourceRefs: rel.evidenceRefs, world: 'reported', valid: rel.valid,

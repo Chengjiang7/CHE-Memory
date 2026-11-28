@@ -39,8 +39,8 @@ export async function readVerifiedCommit(commitsDir, directory, expectedSequence
   const full = path.join(commitsDir, directory);
   let manifestBytes, expectedManifestHash;
   try {
-    manifestBytes = await fs.readFile(path.join(full, 'manifest.json'));
-    expectedManifestHash = (await fs.readFile(path.join(full, 'manifest.sha256'), 'utf8')).trim();
+    const [manifest, hash] = await Promise.all([fs.readFile(path.join(full, 'manifest.json')),fs.readFile(path.join(full, 'manifest.sha256'),'utf8')]);
+    manifestBytes = manifest; expectedManifestHash = hash.trim();
   } catch (error) {
     throw storageError('LEDGER_COMMIT_INCOMPLETE', 'ledger.recover', `seq=${expectedSequence} dir=${directory} ${error.code}`, { cause: error, sequence: expectedSequence });
   }
@@ -54,12 +54,18 @@ export async function readVerifiedCommit(commitsDir, directory, expectedSequence
   for (const item of m.objects) {
     if (item.path.startsWith('/') || item.path.split('/').includes('..') || item.path.includes('\\'))
       throw storageError('LEDGER_INVALID_PATH', 'ledger.recover', `tx=${m.txId} path=${item.path}`, { sequence: m.sequence });
-    let bytes;
-    try { bytes = await fs.readFile(path.join(full, item.path)); }
+  }
+  for (let start=0;start<m.objects.length;start+=8) {
+    const batch=m.objects.slice(start,start+8);
+    const reads=await Promise.allSettled(batch.map(item=>fs.readFile(path.join(full,item.path))));
+    for(let i=0;i<batch.length;i++){
+    const item=batch[i];let bytes;
+    try { if(reads[i].status==='rejected')throw reads[i].reason;bytes=reads[i].value; }
     catch (error) { throw storageError('LEDGER_OBJECT_MISSING', 'ledger.recover', `seq=${m.sequence} tx=${m.txId} file=${item.path} ${error.code}`, { sequence: m.sequence, cause: error }); }
     if (sha(bytes) !== item.sha256)
       throw storageError('LEDGER_HASH_MISMATCH', 'ledger.recover', `seq=${m.sequence} tx=${m.txId} file=${item.path}`, { sequence: m.sequence, file: item.path });
     files.set(item.path, bytes);
+    }
   }
   return { manifest: m, manifestSha, directory, files };
 }

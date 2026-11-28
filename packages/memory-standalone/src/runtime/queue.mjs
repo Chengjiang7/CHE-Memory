@@ -11,33 +11,32 @@ const MAX_COMPLETED_KEYS = 2000;
  * - Survives process restarts (interrupted `running` tasks recover to `pending`)
  * - Idempotency key deduplication prevents duplicate writes on crash-restart
  * - Process-level writer lock prevents multi-process race conditions during drain()
- * - Retries both thrown errors AND `{ status: 'retryable' }` handler results
  */
 export class FileTaskQueue {
   constructor(filePath) {
     this.filePath = filePath;
     this.lockDir = path.join(path.dirname(filePath), '.queue-lock');
+    this.workerLockDir = path.join(path.dirname(filePath), '.queue-worker-lock');
     this.tasks = new Map();
     this.activeKeys = new Map();
     this.completedKeys = new Set();
     this.loaded = false;
   }
 
-  async load(force = false) {
+  async load(force = false, recoverRunning = false) {
     if (this.loaded && !force) return;
     this.tasks.clear();
     this.activeKeys.clear();
     this.completedKeys.clear();
-    let disk;
-    try { disk = await readJSONIfExists(this.filePath); }
-    catch { disk = undefined; }
+    const disk = await readJSONIfExists(this.filePath);
+    if (disk && (!Array.isArray(disk.tasks) || !Array.isArray(disk.completedKeys))) throw new Error('invalid persistent memory task queue');
     if (Array.isArray(disk?.completedKeys)) {
       for (const k of disk.completedKeys.slice(-MAX_COMPLETED_KEYS)) this.completedKeys.add(k);
     }
     if (Array.isArray(disk?.tasks)) {
       for (const task of disk.tasks) {
         if (task?.id && task.status !== 'completed') {
-          const recovered = { ...task, status: task.status === 'running' ? 'pending' : task.status };
+          const recovered = { ...task, status: recoverRunning && task.status === 'running' ? 'pending' : task.status };
           this.tasks.set(recovered.id, recovered);
           if (recovered.idempotencyKey) this.activeKeys.set(recovered.idempotencyKey, recovered.id);
         }
@@ -57,7 +56,9 @@ export class FileTaskQueue {
   }
 
   async enqueue(kind, payload = {}, { idempotencyKey } = {}) {
-    await this.load();
+    await fs.mkdir(path.dirname(this.filePath), { recursive: true });
+    const lock=await acquireWriterLock(this.lockDir,{recoverStale:true,waitMs:5000});
+    try { await this.load(true);
     if (idempotencyKey) {
       if (this.completedKeys.has(idempotencyKey)) {
         return { id: null, kind, idempotencyKey, status: 'duplicate_completed' };
@@ -81,56 +82,66 @@ export class FileTaskQueue {
     if (idempotencyKey) this.activeKeys.set(idempotencyKey, task.id);
     await this.persist();
     return task;
+    } finally { await lock.release(); }
   }
 
   async pending() {
-    await this.load();
-    return [...this.tasks.values()].filter(t => t.status === 'pending');
+    const disk=await readJSONIfExists(this.filePath);
+    return (disk?.tasks??[]).filter(t=>t.status==='pending'||t.status==='running').map(t=>({...t,status:'pending'}));
   }
 
-  async drain(handlers, { maxTasks = 16 } = {}) {
-    await fs.mkdir(path.dirname(this.filePath), { recursive: true });
-    const lock = await acquireWriterLock(this.lockDir, { recoverStale: true });
+  async list(eligible=()=>true) {const disk=await readJSONIfExists(this.filePath);return (disk?.tasks??[]).filter(eligible);}
+  async retry(id,eligible=()=>true) {
+    await fs.mkdir(path.dirname(this.filePath),{recursive:true});const lock=await acquireWriterLock(this.lockDir,{recoverStale:true,waitMs:5000});
+    try{await this.load(true);const task=this.tasks.get(id);if(!task||!eligible(task)||task.status!=='failed')throw new Error('failed task unavailable');task.status='pending';task.attempts=0;task.retryCount=(task.retryCount??0)+1;task.updatedAt=new Date().toISOString();delete task.lastError;await this.persist();return task;}finally{await lock.release();}
+  }
+
+  // R6: worker ownership is separate from the short queue state lock. An enqueue can
+  // commit while a model call is in progress. Recover running tasks only after obtaining
+  // the worker lock; an enqueue never reclaims an active task. Local single-worker design.
+  // EverOS background queue is a design reference; this code is CHE-native.
+  async withQueueLock(fn, recoverRunning=false) {
+    const lock=await acquireWriterLock(this.lockDir,{recoverStale:true,waitMs:5000});
+    try{await this.load(true,recoverRunning);return await fn();}finally{await lock.release();}
+  }
+  async drain(handlers, { maxTasks = 16, eligible = () => true } = {}) {
+    await fs.mkdir(path.dirname(this.filePath), {recursive:true});
+    const worker=await acquireWriterLock(this.workerLockDir,{recoverStale:true,waitMs:5000});
     try {
-      await this.load(true);
-      const results = [];
-      for (const task of [...this.tasks.values()].filter(t => t.status === 'pending')) {
-        if (results.length >= maxTasks) break;
-        const handler = handlers[task.kind];
-        if (!handler) continue;
-        task.status = 'running';
-        task.attempts++;
-        task.updatedAt = new Date().toISOString();
-        await this.persist();
-        try {
-          const output = await handler(task.payload, task);
-          if (output && (output.status === 'retryable' || output.status === 'error')) {
-            const errMsg = output.error?.code ?? output.error?.message ?? output.error ?? output.status;
-            task.status = task.attempts >= 3 ? 'failed' : 'pending';
-            task.lastError = String(errMsg);
-            task.updatedAt = new Date().toISOString();
-            await this.persist();
-            results.push({ id: task.id, kind: task.kind, status: task.status, error: task.lastError, output });
-            continue;
-          }
-          this.tasks.delete(task.id);
-          if (task.idempotencyKey) {
-            this.activeKeys.delete(task.idempotencyKey);
-            this.completedKeys.add(task.idempotencyKey);
+      const ids=await this.withQueueLock(async()=>{
+        await this.persist(); // publish recovered running tasks before claiming
+        return [...this.tasks.values()].filter(t=>t.status==='pending'&&eligible(t)&&typeof handlers[t.kind]==='function').map(t=>t.id);
+      },true);
+      const results=[];
+      for(const id of ids){
+        if(results.length>=maxTasks)break;
+        const task=await this.withQueueLock(async()=>{
+          const current=this.tasks.get(id);
+          if(!current||current.status!=='pending'||!eligible(current))return undefined;
+          current.status='running';current.attempts++;current.updatedAt=new Date().toISOString();
+          await this.persist();return structuredClone(current);
+        });
+        if(!task)continue;
+        let output,error,failed=false;
+        try{output=await handlers[task.kind](task.payload,task);}catch(e){failed=true;error=e?.code??e?.message??String(e);}
+        const result=await this.withQueueLock(async()=>{
+          const current=this.tasks.get(id);
+          if(!current||current.status!=='running'||current.attempts!==task.attempts)throw new Error('queue claim changed during execution');
+          current.updatedAt=new Date().toISOString();
+          if(failed){current.status=current.attempts>=3?'failed':'pending';current.lastError=error;}
+          else if(['retryable','partial','configuration_changed','paused','needs_review','disabled'].includes(output?.status)){
+            current.status=output.status==='partial'?'pending':(current.attempts>=3?'failed':'pending');
+            if(output.status==='partial')current.attempts=0;
+          }else{
+            current.status='completed';this.tasks.delete(id);
+            if(current.idempotencyKey){this.activeKeys.delete(current.idempotencyKey);this.completedKeys.add(current.idempotencyKey);}
           }
           await this.persist();
-          results.push({ id: task.id, kind: task.kind, status: 'completed', output });
-        } catch (error) {
-          task.status = task.attempts >= 3 ? 'failed' : 'pending';
-          task.lastError = error.code ?? error.message;
-          task.updatedAt = new Date().toISOString();
-          await this.persist();
-          results.push({ id: task.id, kind: task.kind, status: task.status, error: task.lastError });
-        }
+          return {id,kind:current.kind,status:current.status,...(failed?{error}:{output})};
+        });
+        results.push(result);
       }
       return results;
-    } finally {
-      await lock.release();
-    }
+    }finally{await worker.release();}
   }
 }

@@ -16,6 +16,7 @@ import { cleanupGenerations, compactGeneration, planHasWork } from './storage/ge
 import { createBackup, recoverInterruptedRestore } from './storage/backup.mjs';
 import { exportOwner, setOwnerState } from './storage/owner.mjs';
 import { planIngest } from './domain/ingest.mjs';
+import { impressionDraft } from './domain/impression.mjs';
 import { planApply } from './domain/apply.mjs';
 import { planDeletion, purgePlanFromDeletion } from './domain/deletion.mjs';
 import { assertValid, ingestRequest, changeDraft, recallNeed, openRequest, definition as definitionSchema, managedDelete,
@@ -234,9 +235,11 @@ export class FileMemory {
     this.generation=generation; this.commitsDir=commitsDir;
     await fs.mkdir(commitsDir,{recursive:true});
     const s=newState();
-    for(const directory of await listCommitDirs(commitsDir)) {
-      const {manifest,files}=await readVerifiedCommit(commitsDir,directory,s.sequence+1);
-      applyCommit(s,manifest,files);
+    const directories=await listCommitDirs(commitsDir);
+    for(let start=0;start<directories.length;start+=8){
+      const batch=directories.slice(start,start+8);
+      const loaded=await Promise.allSettled(batch.map((directory,i)=>readVerifiedCommit(commitsDir,directory,start+i+1)));
+      for(const item of loaded){if(item.status==='rejected')throw item.reason;const {manifest,files}=item.value;applyCommit(s,manifest,files);}
     }
     // A stale restored backup cannot bypass a deletion/revocation barrier held outside the backup domain.
     if(this.anchorPath) {
@@ -482,6 +485,8 @@ export class FileMemory {
    */
   async acceptProjection(input,execution) {
     this.checked(execution,execution.authorizedScope,'accept-projection',true);
+    this.validateScope(execution.authorizedScope,execution,'accept-projection');
+    if(input.subjectId!==execution.subjectId || input.scopeId!==execution.authorizedScope.memoryScopeId) throw issue('SCOPE_MISMATCH','maintenance.accept','projection scope mismatch');
     const s=this.state;
     const prior=s.checkpoints.get(input.workKey);
     if(prior) return {...prior,alreadyAccepted:true};
@@ -509,7 +514,9 @@ export class FileMemory {
       basedOnSequence:input.inputCut.throughSequence,inputCut:input.inputCut,readVersions:input.actualReadVersions,memberships:input.actualMemberships,
       policy:input.policy,processor:input.definitionRefs[0],algorithmFingerprint:input.algorithmFingerprint,
       projectionIds:input.projections.map(x=>x.projectionId),projectionHashes:input.projections.map(x=>sha(json(x)))};
-    const sequence=await this.persist({kind:'projection',actor:execution.caller,checkpoint,projections:input.projections,outbox:[],readSet:input.actualReadVersions});
+    const updates=input.projections.flatMap(p=>p.payload?.impressionUpdates??[]);
+    const planned=updates.length ? planApply(this,assertValid('ChangeDraft',changeDraft,impressionDraft(this,execution,updates,`impressions:${input.workKey}`).draft,'impression.apply'),execution) : undefined;
+    const sequence=await this.persist({...planned?.change,kind:'projection',actor:execution.caller,checkpoint,projections:input.projections,outbox:planned?.change?.outbox??[],readSet:[...input.actualReadVersions,...(planned?.change?.readSet??[])]});
     return {...checkpoint,sequence};
   }
   /**
@@ -586,6 +593,9 @@ export class FileMemory {
     if (this.vectors) this.vectors.partitions.clear();
     await fs.rm(path.join(this.root,'indexes','vectors'),{recursive:true,force:true});
     this.lastRecall=undefined;
+    // Standalone R3 derived caches can contain excerpts and completed model responses.
+    // Purge them together with the authoritative history barrier; retain numeric usage totals.
+    for(const dir of ['prepared-summaries','model-journal/responses','checkpoints','long-text'])await fs.rm(path.join(this.dataRoot,'indexes',dir),{recursive:true,force:true});
     await this.preparedWrite;
     completed.push(`index:rebuilt:${rebuilt.after.generation}`);
     this.prepared.clear();

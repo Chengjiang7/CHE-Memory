@@ -1,0 +1,224 @@
+{
+  "ok": true,
+  "command": "version",
+  "result": {
+    "version": "1.0.0",
+    "edition": "lite",
+    "node": "v22.16.0",
+    "databaseDependency": false,
+    "graphBackend": "native",
+    "vectorBackend": "native"
+  }
+}
+{
+  "ok": true,
+  "command": "init",
+  "result": {
+    "profile": "/tmp/tmp.xrXx7wKbMC/profile.json",
+    "home": "/tmp/tmp.xrXx7wKbMC",
+    "instanceId": "memory",
+    "dataRoot": "/tmp/tmp.xrXx7wKbMC/data",
+    "anchorPath": "/tmp/tmp.xrXx7wKbMC/policy-anchor/fence.json",
+    "subjectId": "self",
+    "scope": {
+      "subjectId": "self",
+      "scopeId": "main",
+      "policyVersion": 1,
+      "authorizationEpoch": 0,
+      "deletionEpoch": 0,
+      "revoked": false
+    },
+    "builtins": {
+      "definitions": 21,
+      "registered": 21,
+      "activated": 21,
+      "newCommits": 1
+    },
+    "status": {
+      "instanceId": "memory",
+      "root": "/tmp/tmp.xrXx7wKbMC/data/memory/memory",
+      "format": {
+        "formatId": "che.memory.file-store",
+        "formatVersion": 2,
+        "instanceId": "memory",
+        "ledgerGeneration": 1,
+        "ownerEpoch": 1,
+        "createdAt": "2026-11-27T13:13:14.694Z"
+      },
+      "ledgerGeneration": 1,
+      "sequence": 2,
+      "lastCommittedAt": "2026-11-27T13:13:14.760Z",
+      "records": 0,
+      "relations": 0,
+      "sources": 0,
+      "policies": [
+        {
+          "subjectId": "self",
+          "scopeId": "main",
+          "policyVersion": 1,
+          "authorizationEpoch": 0,
+          "deletionEpoch": 0,
+          "revoked": false,
+          "legacy": false
+        }
+      ],
+      "owner": {
+        "state": "active",
+        "ownerEpoch": 1
+      },
+      "settings": {},
+      "strictPredicates": false,
+      "definitions": 21,
+      "activations": 21,
+      "projections": 0,
+      "checkpoints": 0,
+      "projectionWatermark": 0,
+      "index": {
+        "indexId": "lexical",
+        "format": "che.memory.lexical-index/v1",
+        "tokenizer": "che-tok-cjk-bigram-v1",
+        "bm25": {
+          "k1": 1.2,
+          "b": 0.75
+        },
+        "generation": "lx-mwz050b5-ff14064e",
+        "watermark": 2,
+        "ledgerGeneration": 1,
+        "partitions": 0,
+        "docs": 0
+      },
+      "deletions": [],
+      "retention": [],
+      "anchorPath": "/tmp/tmp.xrXx7wKbMC/policy-anchor/fence.json",
+      "databaseDependency": false
+    }
+  }
+}
+{
+  "ok": true,
+  "command": "ingest",
+  "result": {
+    "status": "stored",
+    "durability": "owned_snapshot",
+    "ref": {
+      "id": "rec-06cde9ec520181bc0c9e894712eef687",
+      "version": 1
+    },
+    "sequence": 3,
+    "contentHash": "942e83076dc22080e423ca3468a3a9af7b961c5ccaf82693353af41577b00c3d"
+  }
+}
+{
+  "ok": true,
+  "command": "retrieve",
+  "result": {
+    "snippets": [
+      "[历史原话 | che-source:[\"local-cli\", 2026-11-27T13:13:14.917Z self] 我喜欢喝乌龙茶。"
+    ],
+    "reconstructed": {
+      "level": "L2",
+      "snippets": [
+        "[历史原话 | che-source:[\"local-cli\", 2026-11-27T13:13:14.917Z self] 我喜欢喝乌龙茶。"
+      ],
+      "entries": [
+        {
+          "kind": "raw",
+          "memoryRef": {
+            "id": "rec-06cde9ec520181bc0c9e894712eef687",
+            "version": 1
+          },
+          "text": "我喜欢喝乌龙茶。",
+          "sources": [
+            {
+              "sourceId": "che-source:[\"local-cli\",\"ns-794253d0-497f-4bdd-a219-687b267b42e5\",\"default\",\"demo-001\"]",
+              "sourceVersion": "v1",
+              "scopeId": "main",
+              "time": "2026-11-27T13:13:14.917Z",
+              "role": "self"
+            }
+          ],
+          "status": [],
+          "world": "reported",
+          "valid": {},
+          "role": "answer",
+          "_rrf": 0.02039344262295082,
+          "_overlap": 0.4444444444444444,
+          "opened": true,
+          "incomplete": false,
+          "renderedLevel": "L2",
+          "renderedText": "我喜欢喝乌龙茶。",
+          "deliveryKey": "565206ef117e758dc7da2352c280dff7fa85b943fedd7f68c75c7e6475119be5"
+        }
+      ],
+      "bytes": 98,
+      "truncated": false
+    },
+    "usedTurns": [],
+    "assessment": "found",
+    "queries": [],
+    "materialCounts": {
+      "impression": {
+        "candidates": 0,
+        "delivered": 0
+      },
+      "mental_model": {
+        "candidates": 0,
+        "delivered": 0
+      },
+      "dreaming": {
+        "candidates": 0,
+        "delivered": 0
+      },
+      "record": {
+        "candidates": 0,
+        "delivered": 0
+      },
+      "synthesis": {
+        "candidates": 0,
+        "delivered": 0
+      },
+      "raw": {
+        "candidates": 1,
+        "delivered": 1
+      }
+    },
+    "materials": [
+      {
+        "kind": "raw",
+        "sources": [
+          {
+            "sourceId": "che-source:[\"local-cli\",\"ns-794253d0-497f-4bdd-a219-687b267b42e5\",\"default\",\"demo-001\"]",
+            "sourceVersion": "v1",
+            "scopeId": "main",
+            "time": "2026-11-27T13:13:14.917Z",
+            "role": "self"
+          }
+        ]
+      }
+    ],
+    "retrievalMode": "programmatic",
+    "graphSteps": 1,
+    "stoppedBy": "completed",
+    "tokensUsed": 0,
+    "modelCalls": 0,
+    "semanticStatus": "disabled",
+    "deliveryKeys": [
+      "565206ef117e758dc7da2352c280dff7fa85b943fedd7f68c75c7e6475119be5"
+    ],
+    "suppressedDeliveryCount": 0,
+    "graphTrace": [
+      {
+        "node": "search",
+        "next": "__END__",
+        "step": 1,
+        "elapsedMs": 9
+      }
+    ],
+    "reconstructionPath": "live",
+    "precomputedHits": 0,
+    "rerankStatus": "disabled",
+    "rerankCalls": 0,
+    "semanticPrecomputedHits": 0,
+    "lazySummaryHits": 0
+  }
+}
