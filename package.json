@@ -1,0 +1,37 @@
+{
+  "name": "che-memory-lite",
+  "version": "5.6.4",
+  "description": "CHE-Memory V6 product runtime for the Benchmark 2.2 challenge",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "che-memory": "./packages/memory-standalone/bin/che-memory.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./packages/memory-standalone/types/index.d.ts",
+      "import": "./packages/memory-standalone/src/session.mjs"
+    }
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "che-memory.cmd",
+    "packages",
+    "schemas",
+    "bench22_adapter",
+    "TECHNICAL_ATTRIBUTIONS.md",
+    "THIRD_PARTY_NOTICES.md",
+    "LITE-AJV-NOTICES.md"
+  ],
+  "scripts": {
+    "cli": "node packages/memory-standalone/bin/che-memory.mjs"
+  },
+  "optionalDependencies": {
+    "ajv": "8.20.0"
+  },
+  "license": "MIT"
+}

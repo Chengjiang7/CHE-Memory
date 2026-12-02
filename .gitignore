@@ -1,0 +1,9 @@
+bench/local-secret.json
+runs/
+__pycache__/
+
+node_modules/
+**/local-secret.json
+upstream/benchmark-2.2/harness/runs/
+*.sqlite
+*.sqlite-*

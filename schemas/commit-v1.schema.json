@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:che:memory:filestore:commit:v1",
+  "title": "CHE-Memory private immutable Commit Manifest v1",
+  "type": "object",
+  "properties": {
+    "fileFormat": {
+      "const": "che.memory.file-store/v1"
+    },
+    "txId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "committedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "ingest",
+        "apply",
+        "policy",
+        "checkpoint",
+        "definition",
+        "activation"
+      ]
+    },
+    "actor": {
+      "type": "object"
+    },
+    "readSet": {
+      "type": "array",
+      "items": {}
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/pathEntry"
+      }
+    },
+    "relations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/pathEntry"
+      }
+    },
+    "outbox": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "workKey",
+          "basedOnSequence"
+        ]
+      }
+    },
+    "policyChanges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "scopeId",
+          "policyVersion",
+          "deletionEpoch"
+        ]
+      }
+    },
+    "deletedRefs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/versionRef"
+      }
+    },
+    "sourceBinding": {
+      "type": "object"
+    },
+    "draftId": {
+      "type": "string"
+    },
+    "receipt": {
+      "type": "object"
+    },
+    "checkpoint": {
+      "type": "object"
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "sha256",
+          "length"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^(records|bodies|relations|effects|projections)/"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "length": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "definitions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/pathEntry"
+      }
+    },
+    "activations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "subjectId",
+          "scopeId",
+          "definitionRef",
+          "enabled"
+        ]
+      }
+    },
+    "draftDigest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "required": [
+    "fileFormat",
+    "txId",
+    "sequence",
+    "committedAt",
+    "kind",
+    "actor",
+    "readSet",
+    "records",
+    "relations",
+    "outbox",
+    "policyChanges",
+    "deletedRefs",
+    "objects"
+  ],
+  "$defs": {
+    "pathEntry": {
+      "type": "object",
+      "required": [
+        "path"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "bodyPath": {
+          "type": "string"
+        }
+      }
+    },
+    "versionRef": {
+      "type": "object",
+      "required": [
+        "id",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

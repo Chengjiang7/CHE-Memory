@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "che.memory.file-store/commit-v2",
+  "title": "CHE-Memory FileStore commit manifest v2 (superset of v1)",
+  "type": "object",
+  "required": ["fileFormat", "txId", "sequence", "committedAt", "kind", "objects"],
+  "properties": {
+    "fileFormat": { "const": "che.memory.file-store/v2" },
+    "txId": { "type": "string" }, "sequence": { "type": "integer", "minimum": 1 }, "committedAt": { "type": "string" },
+    "kind": { "enum": ["ingest", "apply", "definition", "activation", "policy", "checkpoint", "projection", "delete", "purge", "retention", "settings", "owner", "observation"] },
+    "actor": { "type": "object" }, "readSet": { "type": "array" },
+    "records": { "type": "array", "items": { "type": "object", "required": ["path"], "properties": { "path": { "type": "string" }, "bodyPath": { "type": "string" } } } },
+    "relations": { "type": "array" }, "definitions": { "type": "array" }, "activations": { "type": "array" }, "outbox": { "type": "array" },
+    "policyChanges": { "type": "array", "items": { "type": "object", "required": ["scopeId", "policyVersion"],
+      "properties": { "subjectId": { "type": ["string", "null"] }, "scopeId": { "type": "string" }, "policyVersion": { "type": "integer" },
+        "authorizationEpoch": { "type": "integer" }, "deletionEpoch": { "type": "integer" }, "revoked": { "type": "boolean" } } } },
+    "deletedRefs": { "type": "array" }, "sourceBinding": { "type": "object" }, "draftId": { "type": "string" }, "draftDigest": { "type": "string" },
+    "receipt": { "type": "object" }, "checkpoint": { "type": "object" },
+    "agentResult": { "type": "object" }, "agentReview": { "type": "object" },
+    "revisions": { "type": "array", "items": { "type": "object", "required": ["ref", "kind"], "properties": { "kind": { "enum": ["create", "correct", "change", "conflict"] } } } },
+    "projections": { "type": "array" }, "deletions": { "type": "array" }, "purgeCompletions": { "type": "array" }, "retentionPurges": { "type": "array" },
+    "settings": { "type": "object" }, "owner": { "type": "object" }, "rewrittenFrom": { "type": "object" }, "purged": { "type": "array" },
+    "objects": { "type": "array", "items": { "type": "object", "required": ["path", "sha256", "length"] } }
+  }
+}

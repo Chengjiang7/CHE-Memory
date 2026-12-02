@@ -1,0 +1,13 @@
+{
+  "name": "@che/memory-filestore",
+  "version": "0.1.0-p2",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/file-store.mjs",
+    "./trust": "./src/trust.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

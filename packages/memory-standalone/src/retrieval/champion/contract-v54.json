@@ -1,0 +1,312 @@
+{
+  "version": "5.6.4",
+  "profile": "unified",
+  "pool": 32,
+  "rerank": 16,
+  "protect": 12,
+  "due": 4,
+  "state": 2,
+  "recent": 2,
+  "collection": 4,
+  "related": 4,
+  "seeds": 3,
+  "candidate": 24,
+  "selected": 8,
+  "previewBytes": 540,
+  "complexBytes": 640,
+  "dueBytes": 960,
+  "candidateBytes": 18000,
+  "deliveryBytes": 32768,
+  "cosMin": 0.7,
+  "decisionTokens": [
+    320,
+    448
+  ],
+  "relationTypes": [
+    "SUPPLEMENT",
+    "SUPERSEDE",
+    "CONTRADICT",
+    "CANCEL",
+    "COMPLETE",
+    "QUALIFY",
+    "DISTINCT"
+  ],
+  "features": [
+    "query",
+    "assoc",
+    "groups",
+    "state",
+    "calendar",
+    "joint",
+    "render",
+    "activation",
+    "budget",
+    "diagnostics"
+  ],
+  "optional": [
+    "dateproof",
+    "compact",
+    "organize",
+    "replay",
+    "arithmetic",
+    "objectvectors",
+    "objectaudit",
+    "semanticdemand",
+    "valuedream",
+    "tiereddream",
+    "xactivation",
+    "sufficiency",
+    "encyclopedia",
+    "semantic"
+  ],
+  "edgeLimit": 40,
+  "stateEdgeLimit": 24,
+  "candidatePayloadBytes": 64000,
+  "maxDatesPerNode": 4,
+  "configSpec": {
+    "previewBytes": {
+      "type": "integer",
+      "minimum": 540,
+      "maximum": 750
+    },
+    "candidateBytes": {
+      "type": "integer",
+      "minimum": 12000,
+      "maximum": 32000
+    },
+    "deliveryBytes": {
+      "type": "integer",
+      "minimum": 128,
+      "maximum": 9007199254740991,
+      "label": "delivery cap (deliveryBytes)"
+    },
+    "cosMin": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "compact": {
+      "type": "boolean"
+    },
+    "dateproof": {
+      "type": "boolean"
+    },
+    "organize": {
+      "type": "boolean"
+    },
+    "replay": {
+      "type": "boolean"
+    },
+    "arithmetic": {
+      "type": "boolean"
+    },
+    "objectvectors": {
+      "type": "boolean"
+    },
+    "objectaudit": {
+      "type": "boolean"
+    },
+    "semanticdemand": {
+      "type": "boolean"
+    },
+    "objectVectorBudget": {
+      "type": "integer",
+      "minimum": 96,
+      "maximum": 65536
+    },
+    "valuedream": {
+      "type": "boolean"
+    },
+    "objectIndexRamMiB": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1024
+    },
+    "tiereddream": {
+      "type": "boolean"
+    },
+    "xactivation": {
+      "type": "boolean"
+    },
+    "sufficiency": {
+      "type": "boolean"
+    },
+    "encyclopedia": {
+      "type": "boolean"
+    },
+    "semantic": {
+      "type": "boolean"
+    }
+  },
+  "decisionPlanVersion": 2,
+  "relationLimit": 8,
+  "stateRelations": [
+    "CANCEL",
+    "COMPLETE",
+    "SUPERSEDE",
+    "CONTRADICT",
+    "QUALIFY"
+  ],
+  "destructiveRelations": [
+    "CANCEL",
+    "COMPLETE",
+    "SUPERSEDE"
+  ],
+  "symmetricStateRelations": [
+    "CONTRADICT"
+  ],
+  "objectVectorBudget": 4096,
+  "objectIndexRamMiB": 256,
+  "releaseRevision": 4,
+  "configRules": {
+    "version": 1,
+    "features": {
+      "compact": {
+        "type": "boolean",
+        "default": false,
+        "layer": "runtime",
+        "requires": [],
+        "conflicts": [],
+        "description": "compact delivery"
+      },
+      "dateproof": {
+        "type": "boolean",
+        "default": false,
+        "layer": "runtime",
+        "requires": [],
+        "conflicts": [],
+        "description": "date-proof answer rules"
+      },
+      "organize": {
+        "type": "boolean",
+        "default": false,
+        "layer": "runtime",
+        "requires": [],
+        "conflicts": [],
+        "description": "long-term organization (model dreaming)"
+      },
+      "replay": {
+        "type": "boolean",
+        "default": false,
+        "layer": "runtime",
+        "requires": [],
+        "conflicts": [],
+        "description": "record selector replay"
+      },
+      "arithmetic": {
+        "type": "boolean",
+        "default": false,
+        "layer": "runtime",
+        "requires": [],
+        "conflicts": [],
+        "description": "arithmetic proof lane"
+      },
+      "objectvectors": {
+        "type": "boolean",
+        "default": false,
+        "layer": "runtime",
+        "requires": [
+          "organize=true"
+        ],
+        "conflicts": [],
+        "description": "object vector recall"
+      },
+      "objectaudit": {
+        "type": "boolean",
+        "default": false,
+        "layer": "runtime",
+        "requires": [
+          "organize=true"
+        ],
+        "conflicts": [],
+        "description": "object audit"
+      },
+      "semanticdemand": {
+        "type": "boolean",
+        "default": false,
+        "layer": "runtime",
+        "requires": [],
+        "conflicts": [],
+        "description": "model-stated demand"
+      },
+      "valuedream": {
+        "type": "boolean",
+        "default": false,
+        "layer": "runtime",
+        "requires": [
+          "organize=true"
+        ],
+        "conflicts": [],
+        "description": "value-driven dreaming"
+      },
+      "tiereddream": {
+        "type": "boolean",
+        "default": false,
+        "layer": "runtime",
+        "requires": [],
+        "conflicts": [],
+        "description": "TieredDream engine"
+      },
+      "xactivation": {
+        "type": "boolean",
+        "default": false,
+        "layer": "runtime",
+        "requires": [
+          "semanticdemand=true"
+        ],
+        "conflicts": [],
+        "description": "cross activation"
+      },
+      "sufficiency": {
+        "type": "boolean",
+        "default": false,
+        "layer": "runtime",
+        "requires": [],
+        "conflicts": [],
+        "description": "broad sufficiency trigger (bound to retrieval.sufficiency=broad)"
+      },
+      "encyclopedia": {
+        "type": "boolean",
+        "default": false,
+        "layer": "runtime",
+        "requires": [
+          "tiereddream=true",
+          "xactivation=true"
+        ],
+        "conflicts": [],
+        "description": "TieredDream encyclopedia"
+      },
+      "semantic": {
+        "type": "boolean",
+        "default": false,
+        "layer": "runtime",
+        "requires": [
+          "xactivation=true"
+        ],
+        "conflicts": [
+          "tiereddream=true",
+          "encyclopedia=true"
+        ],
+        "description": "semantic ledger (bound to knowledge.formation)"
+      }
+    },
+    "presets": {
+      "unified": {}
+    },
+    "defaultPreset": "unified"
+  },
+  "featureBindings": {
+    "semantic": {
+      "key": "knowledge.formation",
+      "value": true
+    },
+    "sufficiency": {
+      "key": "retrieval.sufficiency",
+      "value": "broad"
+    },
+    "xactivation": {
+      "key": "retrieval.crossActivation",
+      "value": true
+    }
+  }
+}

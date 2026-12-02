@@ -1,0 +1,15 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"urn:che:memory:filestore:format:v1",
+  "title":"CHE-Memory FileStore FORMAT.json v1 (private)",
+  "type":"object",
+  "properties":{
+    "formatId":{"const":"che.memory.file-store"},
+    "formatVersion":{"const":1},
+    "instanceId":{"type":"string","pattern":"^[a-zA-Z0-9_.-]+$"},
+    "ledgerGeneration":{"type":"integer","minimum":1},
+    "ownerEpoch":{"type":"integer","minimum":1}
+  },
+  "required":["formatId","formatVersion","instanceId","ledgerGeneration","ownerEpoch"],
+  "additionalProperties":false
+}
